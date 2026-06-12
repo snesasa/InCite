@@ -17,9 +17,11 @@ interface MenuPosition {
 export default function SelectionMenu() {
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const [selectedText, setSelectedText] = useState('');
+  const [conversationId, setConversationId] = useState('');
   const [messageId, setMessageId] = useState('unknown');
   const [contextSnippet, setContextSnippet] = useState('');
   const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     function handleSelectionChange() {
@@ -47,10 +49,11 @@ export default function SelectionMenu() {
       const messageEl = getMessageElementFromNode(range.commonAncestorContainer);
 
       setSelectedText(text);
+      setConversationId(getConversationId());
       setMessageId(getMessageId(range.commonAncestorContainer));
       setContextSnippet(getContextSnippet(messageEl, text));
       setPosition({
-        top: rect.top + window.scrollY - 44,
+        top: rect.top + window.scrollY - 50,
         left: rect.left + window.scrollX,
       });
       setSavedFeedback(null);
@@ -63,35 +66,44 @@ export default function SelectionMenu() {
 
   async function handleSave(mode: SaveMode) {
     if (!selectedText) return;
+    setLoading(true);
 
-    const title =
-      selectedText.length > 60 ? selectedText.slice(0, 60) + '…' : selectedText;
+    try {
+      const title =
+        selectedText.length > 60 ? selectedText.slice(0, 60) + '…' : selectedText;
 
-    await addInsight({
-      title,
-      highlightText: selectedText,
-      contextSnippet,
-      tags: [],
-      collection: 'Uncategorized',
-      conversationId: getConversationId(),
-      conversationTitle: getConversationTitle(),
-      messageId,
-      createdAt: Date.now(),
-    });
+      await addInsight({
+        title,
+        highlightText: selectedText,
+        contextSnippet,
+        tags: [],
+        collection: 'Uncategorized',
+        conversationId,
+        conversationTitle: getConversationTitle(),
+        messageId,
+        createdAt: Date.now(),
+      });
 
-    const label =
-      mode === 'highlight'
-        ? 'Highlight saved'
-        : mode === 'bookmark'
-        ? 'Bookmark created'
-        : 'Saved to vault';
-    setSavedFeedback(label);
+      const label =
+        mode === 'highlight'
+          ? '✨ Highlight saved'
+          : mode === 'bookmark'
+          ? '🔖 Bookmark saved'
+          : '💾 Saved to vault';
+      setSavedFeedback(label);
 
-    setTimeout(() => {
-      setPosition(null);
-      setSavedFeedback(null);
-      window.getSelection()?.removeAllRanges();
-    }, 900);
+      setTimeout(() => {
+        setPosition(null);
+        setSavedFeedback(null);
+        window.getSelection()?.removeAllRanges();
+        setLoading(false);
+      }, 1200);
+    } catch (error) {
+      console.error('Failed to save insight:', error);
+      setSavedFeedback('Error saving');
+      setLoading(false);
+      setTimeout(() => setSavedFeedback(null), 2000);
+    }
   }
 
   if (!position) return null;
@@ -105,18 +117,29 @@ export default function SelectionMenu() {
         <span className="insightvault-menu-feedback">{savedFeedback}</span>
       ) : (
         <>
-          <button onClick={() => handleSave('highlight')} title="Save highlight">
+          <button
+            onClick={() => handleSave('highlight')}
+            title="Save highlight"
+            disabled={loading}
+            className="insightvault-menu-btn"
+          >
             <span className="insightvault-icon">✎</span>
-            Save highlight
+            Highlight
           </button>
-          <button onClick={() => handleSave('bookmark')} title="Create bookmark">
-            <span className="insightvault-icon">⚲</span>
-            Create bookmark
+          <button
+            onClick={() => handleSave('bookmark')}
+            title="Create bookmark"
+            disabled={loading}
+            className="insightvault-menu-btn"
+          >
+            <span className="insightvault-icon">🔖</span>
+            Bookmark
           </button>
           <button
             onClick={() => handleSave('both')}
-            title="Save both"
-            className="insightvault-menu-primary"
+            title="Save both to vault"
+            disabled={loading}
+            className="insightvault-menu-btn insightvault-menu-primary"
           >
             <span className="insightvault-icon">✓</span>
             Save both
