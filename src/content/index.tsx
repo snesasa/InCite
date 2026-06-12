@@ -1,23 +1,221 @@
-import { createRoot } from 'react-dom/client';
-import SelectionMenu from './SelectionMenu';
+import {
+  getConversationId,
+  getConversationTitle,
+  getContextSnippet,
+  getMessageElementFromNode,
+  getMessageId,
+  scrollToAndGlow,
+} from '../lib/chatgpt-dom';
+import { addInsight } from '../lib/db';
+import type { SaveMode } from '../types/insight';
 import './content.css';
-import { scrollToAndGlow } from '../lib/chatgpt-dom';
 
-function mount() {
-  if (document.getElementById('insightvault-root')) return;
+console.log('[InsightVault] Content script loaded');
 
-  const root = document.createElement('div');
-  root.id = 'insightvault-root';
-  document.body.appendChild(root);
+// Vanilla JS Selection Menu (no React needed for content script)
+class SelectionMenu {
+  private menuElement: HTMLDivElement | null = null;
+  private position: { top: number; left: number } | null = null;
+  private selectedText = '';
+  private conversationId = '';
+  private messageId = 'unknown';
+  private contextSnippet = '';
+  private isLoading = false;
 
-  createRoot(root).render(<SelectionMenu />);
+  constructor() {
+    this.setupSelectionListener();
+    this.setupMessageListener();
+  }
+
+  private setupSelectionListener() {
+    console.log('[InsightVault] Setting up selection listener');
+    document.addEventListener('selectionchange', () => {
+      this.handleSelectionChange();
+    });
+  }
+
+  private handleSelectionChange() {
+    const selection = window.getSelection();
+    const text = selection?.toString().trim() ?? '';
+
+    if (!text || !selection || selection.rangeCount === 0) {
+      this.hide();
+      return;
+    }
+
+    console.log('[InsightVault] Selection detected:', text.slice(0, 50));
+
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    // Ignore selections inside our own UI
+    const anchorEl = range.commonAncestorContainer;
+    if (
+      anchorEl instanceof HTMLElement &&
+      anchorEl.closest('#insightvault-root')
+    ) {
+      console.log('[InsightVault] Selection is within InsightVault UI, ignoring');
+      return;
+    }
+
+    const messageEl = getMessageElementFromNode(range.commonAncestorContainer);
+    if (!messageEl) {
+      console.warn('[InsightVault] Could not find message element');
+    }
+
+    this.selectedText = text;
+    this.conversationId = getConversationId();
+    this.messageId = getMessageId(range.commonAncestorContainer);
+    this.contextSnippet = getContextSnippet(messageEl, text);
+
+    this.position = {
+      top: rect.top + window.scrollY - 50,
+      left: rect.left + window.scrollX,
+    };
+
+    this.show();
+  }
+
+  private show() {
+    if (!this.menuElement) {
+      this.menuElement = document.createElement('div');
+      this.menuElement.id = 'insightvault-menu';
+      this.menuElement.className = 'insightvault-menu';
+      document.body.appendChild(this.menuElement);
+    }
+
+    this.menuElement.innerHTML = `
+      <button class="insightvault-menu-btn" data-mode="highlight" title="Save highlight">
+        <span class="insightvault-icon">✎</span>
+        Highlight
+      </button>
+      <button class="insightvault-menu-btn" data-mode="bookmark" title="Create bookmark">
+        <span class="insightvault-icon">🔖</span>
+        Bookmark
+      </button>
+      <button class="insightvault-menu-btn insightvault-menu-primary" data-mode="both" title="Save both to vault">
+        <span class="insightvault-icon">✓</span>
+        Save both
+      </button>
+    `;
+
+    if (this.position) {
+      this.menuElement.style.top = `${this.position.top}px`;
+      this.menuElement.style.left = `${this.position.left}px`;
+    }
+
+    // Add click handlers
+    this.menuElement.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const mode = (btn as HTMLElement).getAttribute('data-mode') as SaveMode;
+        await this.handleSave(mode);
+      });
+    });
+
+    this.menuElement.style.display = 'block';
+    console.log('[InsightVault] Menu shown at', this.position);
+  }
+
+  private hide() {
+    if (this.menuElement) {
+      this.menuElement.style.display = 'none';
+    }
+    this.position = null;
+  }
+
+  private async handleSave(mode: SaveMode) {
+    if (!this.selectedText || this.isLoading) return;
+    this.isLoading = true;
+
+    console.log('[InsightVault] Saving insight with mode:', mode);
+
+    try {
+      const title =
+        this.selectedText.length > 60
+          ? this.selectedText.slice(0, 60) + '…'
+          : this.selectedText;
+
+      await addInsight({
+        title,
+        highlightText: this.selectedText,
+        contextSnippet: this.contextSnippet,
+        tags: [],
+        collection: 'Uncategorized',
+        conversationId: this.conversationId,
+        conversationTitle: getConversationTitle(),
+        messageId: this.messageId,
+        createdAt: Date.now(),
+      });
+
+      const label =
+        mode === 'highlight'
+          ? '✨ Highlight saved'
+          : mode === 'bookmark'
+          ? '🔖 Bookmark saved'
+          : '💾 Saved to vault';
+
+      this.showFeedback(label);
+
+      setTimeout(() => {
+        this.hide();
+        window.getSelection()?.removeAllRanges();
+        this.isLoading = false;
+      }, 1200);
+    } catch (error) {
+      console.error('[InsightVault] Failed to save insight:', error);
+      this.showFeedback('❌ Error saving');
+      this.isLoading = false;
+      setTimeout(() => {
+        this.hide();
+      }, 2000);
+    }
+  }
+
+  private showFeedback(message: string) {
+    if (!this.menuElement) return;
+    this.menuElement.innerHTML = `<span class="insightvault-menu-feedback">${message}</span>`;
+  }
+
+  private setupMessageListener() {
+    chrome.runtime.onMessage.addListener((message) => {
+      console.log('[InsightVault] Message received:', message);
+      if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
+        scrollToAndGlow(message.messageId, message.highlightText);
+      }
+    });
+  }
 }
 
+function mount() {
+  console.log('[InsightVault] Attempting to mount');
+
+  if (document.getElementById('insightvault-root')) {
+    console.log('[InsightVault] Already mounted, skipping');
+    return;
+  }
+
+  try {
+    const root = document.createElement('div');
+    root.id = 'insightvault-root';
+    root.style.display = 'none';
+    document.body.appendChild(root);
+
+    new SelectionMenu();
+    console.log('[InsightVault] SelectionMenu initialized successfully');
+  } catch (error) {
+    console.error('[InsightVault] Failed to mount:', error);
+  }
+}
+
+// Mount immediately
 mount();
 
-// Listen for "open original context" requests from the side panel.
-chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
-    scrollToAndGlow(message.messageId, message.highlightText);
+// Also try on DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('[InsightVault] DOMContentLoaded fired');
+  if (!document.getElementById('insightvault-root')) {
+    mount();
   }
 });
+
+console.log('[InsightVault] Content script fully initialized');

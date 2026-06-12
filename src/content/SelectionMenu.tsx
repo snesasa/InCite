@@ -34,6 +34,8 @@ export default function SelectionMenu() {
         return;
       }
 
+      console.log('[InsightVault] Selection detected:', text.slice(0, 50));
+
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
 
@@ -43,10 +45,14 @@ export default function SelectionMenu() {
         anchorEl instanceof HTMLElement &&
         anchorEl.closest('#insightvault-root')
       ) {
+        console.log('[InsightVault] Selection is within InsightVault UI, ignoring');
         return;
       }
 
       const messageEl = getMessageElementFromNode(range.commonAncestorContainer);
+      if (!messageEl) {
+        console.warn('[InsightVault] Could not find message element');
+      }
 
       setSelectedText(text);
       setConversationId(getConversationId());
@@ -59,9 +65,12 @@ export default function SelectionMenu() {
       setSavedFeedback(null);
     }
 
+    console.log('[InsightVault] Adding selectionchange listener');
     document.addEventListener('selectionchange', handleSelectionChange);
-    return () =>
+    return () => {
+      console.log('[InsightVault] Removing selectionchange listener');
       document.removeEventListener('selectionchange', handleSelectionChange);
+    };
   }, []);
 
   async function handleSave(mode: SaveMode) {
