@@ -1,3 +1,6 @@
+import { addInsight } from '../lib/db';
+import type { Insight } from '../types/insight';
+
 // Open the side panel when the user clicks the extension icon.
 chrome.action.onClicked.addListener((tab) => {
   if (tab.windowId !== undefined) {
@@ -5,9 +8,27 @@ chrome.action.onClicked.addListener((tab) => {
   }
 });
 
-// Relay "open original context" requests from the side panel to the
-// matching ChatGPT tab's content script.
+// Handle messages from content script and side panel
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  // Save insight from content script
+  if (message?.type === 'INSIGHTVAULT_SAVE_INSIGHT') {
+    (async () => {
+      try {
+        const insight: Insight = message.insight;
+        const id = await addInsight(insight);
+        console.log('[InsightVault] Insight saved with id:', id);
+        sendResponse({ ok: true, id });
+      } catch (error) {
+        console.error('[InsightVault] Failed to save insight:', error);
+        sendResponse({
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    })();
+    return true; // Keep channel open for async response
+  }
+
+  // Open original context from side panel
   if (message?.type === 'INSIGHTVAULT_OPEN_CONTEXT') {
     (async () => {
       const tabs = await chrome.tabs.query({
@@ -37,6 +58,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, openedNewTab: true });
       }
     })();
-    return true;
+    return true; // Keep channel open for async response
   }
 });

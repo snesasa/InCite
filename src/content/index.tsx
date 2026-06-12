@@ -6,11 +6,29 @@ import {
   getMessageId,
   scrollToAndGlow,
 } from '../lib/chatgpt-dom';
-import { addInsight } from '../lib/db';
 import type { SaveMode } from '../types/insight';
+import type { Insight } from '../types/insight';
 import './content.css';
 
 console.log('[InsightVault] Content script loaded');
+
+// Helper to send messages to background script
+async function saveInsightViaBackground(insight: Insight): Promise<number> {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { type: 'INSIGHTVAULT_SAVE_INSIGHT', insight },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else if (response?.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve(response?.id || 0);
+        }
+      }
+    );
+  });
+}
 
 // Vanilla JS Selection Menu (no React needed for content script)
 class SelectionMenu {
@@ -135,7 +153,7 @@ class SelectionMenu {
           ? this.selectedText.slice(0, 60) + '…'
           : this.selectedText;
 
-      await addInsight({
+      await saveInsightViaBackground({
         title,
         highlightText: this.selectedText,
         contextSnippet: this.contextSnippet,

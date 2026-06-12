@@ -20,7 +20,8 @@
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_idle",
-      "all_frames": false
+      "all_frames": false,
+      "type": "module"
     }
   ],
   "web_accessible_resources": [
