@@ -27,6 +27,21 @@ export default function App() {
     refresh();
   }, []);
 
+  // Listen for new insights saved from content script
+  useEffect(() => {
+    const listener = (message: any) => {
+      if (message?.type === 'INSIGHTVAULT_INSIGHT_SAVED') {
+        console.log('[InsightVault Sidepanel] Refreshing after new insight:', message.insightId);
+        refresh();
+      }
+    };
+
+    chrome.runtime.onMessage.addListener(listener);
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener);
+    };
+  }, []);
+
   const filtered = useMemo(() => {
     const byCollection =
       activeCollection === 'All'

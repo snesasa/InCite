@@ -1,10 +1,8 @@
 import {
   getConversationId,
   getConversationTitle,
-  getContextSnippet,
   getMessageElementFromNode,
   getMessageId,
-  scrollToAndGlow,
 } from '../lib/chatgpt-dom';
 import type { SaveMode } from '../types/insight';
 import type { Insight } from '../types/insight';
@@ -37,11 +35,11 @@ class SelectionMenu {
   private selectedText = '';
   private conversationId = '';
   private messageId = 'unknown';
-  private contextSnippet = '';
   private isLoading = false;
   private previousSelectedText = ''; // Track previous selection to avoid flickering
   private updateTimeout: ReturnType<typeof setTimeout> | null = null; // Debounce updates
   private listenersAttached = false; // Track if listeners are already set up
+  private lastGlowedElement: HTMLElement | null = null; // Track currently glowing element
 
   constructor() {
     this.setupSelectionListener();
@@ -113,11 +111,11 @@ class SelectionMenu {
     this.selectedText = this.previousSelectedText;
     this.conversationId = getConversationId();
     this.messageId = getMessageId(range.commonAncestorContainer);
-    this.contextSnippet = getContextSnippet(messageEl, this.selectedText);
 
+    // Position menu above the selection with better spacing
     this.position = {
-      top: rect.top + window.scrollY - 50,
-      left: rect.left + window.scrollX,
+      top: Math.max(10, rect.top + window.scrollY - 60), // Ensure menu stays visible
+      left: Math.max(10, rect.left + window.scrollX - 50),
     };
 
     this.show();
@@ -188,16 +186,24 @@ class SelectionMenu {
           ? this.selectedText.slice(0, 60) + '…'
           : this.selectedText;
 
-      await saveInsightViaBackground({
+      const insightId = await saveInsightViaBackground({
         title,
         highlightText: this.selectedText,
-        contextSnippet: this.contextSnippet,
+        contextSnippet: this.selectedText, // Use exact highlight text
         tags: [],
         collection: 'Uncategorized',
         conversationId: this.conversationId,
         conversationTitle: getConversationTitle(),
         messageId: this.messageId,
         createdAt: Date.now(),
+      });
+
+      // Notify sidepanel to refresh
+      chrome.runtime.sendMessage({
+        type: 'INSIGHTVAULT_INSIGHT_SAVED',
+        insightId,
+      }).catch(() => {
+        // Sidepanel might not be open, that's OK
       });
 
       const label =
@@ -233,9 +239,31 @@ class SelectionMenu {
     chrome.runtime.onMessage.addListener((message) => {
       console.log('[InsightVault] Message received:', message);
       if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
-        scrollToAndGlow(message.messageId, message.highlightText);
+        this.scrollToAndGlowPersistent(message.messageId);
       }
     });
+  }
+
+  private scrollToAndGlowPersistent(messageId: string) {
+    // Clear previous glow
+    if (this.lastGlowedElement) {
+      this.lastGlowedElement.classList.remove('insightvault-glow', 'insightvault-glow-permanent');
+    }
+
+    const messageEl = document.querySelector(`[data-message-id="${messageId}"]`);
+    if (!messageEl) {
+      console.warn('[InsightVault] Could not find message element to glow:', messageId);
+      return;
+    }
+
+    // Scroll into view
+    messageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    // Apply persistent glow
+    (messageEl as HTMLElement).classList.add('insightvault-glow', 'insightvault-glow-permanent');
+    this.lastGlowedElement = messageEl as HTMLElement;
+
+    console.log('[InsightVault] Glowing message:', messageId);
   }
 }
 

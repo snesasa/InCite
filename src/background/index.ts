@@ -18,6 +18,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const id = await addInsight(insight);
         console.log('[InsightVault] Insight saved with id:', id);
         sendResponse({ ok: true, id });
+
+        // Notify sidepanel to refresh
+        chrome.runtime.sendMessage({
+          type: 'INSIGHTVAULT_INSIGHT_SAVED',
+          insightId: id,
+        }).catch(() => {
+          // Sidepanel might not be open, that's OK
+        });
       } catch (error) {
         console.error('[InsightVault] Failed to save insight:', error);
         sendResponse({
