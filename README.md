@@ -43,9 +43,6 @@ This produces dist/, which is the unpacked extension.
 
 ## Notes on next steps
 
-- Tags: insights currently save with an empty tag list and "Uncategorized"
-  collection - editing tags/collection inline on the card is the natural next
-  feature.
 - ChatGPT's DOM (data-message-id) can change between releases; if "Open
   context" stops finding messages, the selectors in
   src/lib/chatgpt-dom.ts are the place to fix it.

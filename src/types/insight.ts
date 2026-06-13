@@ -1,14 +1,20 @@
+export interface Collection {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface Insight {
-  id?: number;
+  id?: string;
   title: string;
   highlightText: string;
   contextSnippet: string;
-  tags: string[];
-  collection: string;
+  collectionId: string;
   conversationId: string;
   conversationTitle: string;
   messageId: string;
-  createdAt: number;
+  createdAt: string;
+  pinned: boolean;
   selectionId?: string;
   domPath?: string;
   startOffset?: number;

@@ -5,33 +5,85 @@ import {
   getAllInsights,
   getCollections,
   importVault,
+  createCollection,
+  renameCollection,
+  deleteCollection,
+  updateInsight,
 } from '../lib/db';
-import { searchInsights } from '../lib/search';
-import type { Insight } from '../types/insight';
+import type { Insight, Collection } from '../types/insight';
 import InsightCard from './InsightCard';
+
+// Clean SVG Icons for a premium feel
+const SearchIcon = () => (
+  <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+  </svg>
+);
+
+const FolderIcon = ({ active }: { active?: boolean }) => (
+  <svg className={`w-4 h-4 ${active ? 'text-teal-600' : 'text-slate-400'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+  </svg>
+);
+
+const PinIcon = ({ active }: { active?: boolean }) => (
+  <svg className={`w-4 h-4 ${active ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.907c.961 0 1.36 1.243.588 1.81l-3.97 2.883a1 1 0 00-.364 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.971-2.883a1 1 0 00-1.175 0l-3.97 2.883c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.364-1.118l-3.97-2.883c-.77-.567-.372-1.81.588-1.81h4.907a1 1 0 00.95-.69l1.519-4.674z" />
+  </svg>
+);
+
+const RecentIcon = () => (
+  <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+  </svg>
+);
+
+const PlusIcon = () => (
+  <svg className="w-4.5 h-4.5 text-slate-500 hover:text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+  </svg>
+);
+
+
 
 export default function App() {
   const [insights, setInsights] = useState<Insight[]>([]);
-  const [collections, setCollections] = useState<string[]>([]);
-  const [activeCollection, setActiveCollection] = useState('All');
-  const [query, setQuery] = useState('');
+  const [collections, setCollections] = useState<Collection[]>([]);
+  
+  // Navigation
+  const [activeView, setActiveView] = useState<{ type: 'collection' | 'pinned' | 'recent'; id?: string }>({
+    type: 'collection',
+    id: 'my-insights',
+  });
+
+  // Search
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+
+  // Modals / Input states
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [isCreatingCollection, setIsCreatingCollection] = useState(false);
+  const [isEditingCollectionName, setIsEditingCollectionName] = useState(false);
+  const [editedName, setEditedName] = useState('');
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
+  // Load database content
   async function refresh() {
-    const all = await getAllInsights();
-    setInsights(all);
-    setCollections(await getCollections());
+    const allInsights = await getAllInsights();
+    const allCollections = await getCollections();
+    setInsights(allInsights);
+    setCollections(allCollections);
   }
 
   useEffect(() => {
     refresh();
   }, []);
 
-  // Listen for new insights saved from content script
+  // Listen to new insights added from content script
   useEffect(() => {
     const listener = (message: any) => {
       if (message?.type === 'INSIGHTVAULT_INSIGHT_SAVED') {
-        console.log('[InsightVault Sidepanel] Refreshing after new insight:', message.insightId);
+        console.log('[InsightVault Sidepanel] Refreshing insights:', message.insightId);
         refresh();
       }
     };
@@ -42,15 +94,124 @@ export default function App() {
     };
   }, []);
 
-  const filtered = useMemo(() => {
-    const byCollection =
-      activeCollection === 'All'
-        ? insights
-        : insights.filter((i) => i.collection === activeCollection);
-    return searchInsights(byCollection, query);
-  }, [insights, activeCollection, query]);
+  // Compute insight counts for each collection
+  const collectionCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    collections.forEach((c) => {
+      counts[c.id] = 0;
+    });
+    insights.forEach((i) => {
+      if (counts[i.collectionId] !== undefined) {
+        counts[i.collectionId]++;
+      } else {
+        counts['my-insights'] = (counts['my-insights'] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [collections, insights]);
 
-  async function handleDelete(id: number) {
+  // Compute active collection metadata
+  const activeCollection = useMemo(() => {
+    if (activeView.type !== 'collection') return null;
+    return collections.find(c => c.id === activeView.id) || null;
+  }, [activeView, collections]);
+
+  // Search / Filter logic
+  const displayedInsights = useMemo(() => {
+    // 1. Global Search Mode
+    if (globalQuery.trim() !== '') {
+      const q = globalQuery.toLowerCase().trim();
+      return insights.filter((i) => {
+        const titleMatch = i.title.toLowerCase().includes(q);
+        const textMatch = i.highlightText.toLowerCase().includes(q);
+        const convoMatch = i.conversationTitle.toLowerCase().includes(q);
+        const coll = collections.find(c => c.id === i.collectionId);
+        const collMatch = coll ? coll.name.toLowerCase().includes(q) : false;
+        return titleMatch || textMatch || convoMatch || collMatch;
+      });
+    }
+
+    // 2. Normal views
+    let filtered = insights;
+    if (activeView.type === 'collection') {
+      filtered = insights.filter(i => i.collectionId === activeView.id);
+      
+      // Collection specific search
+      if (localQuery.trim() !== '') {
+        const lq = localQuery.toLowerCase().trim();
+        filtered = filtered.filter(
+          i => i.title.toLowerCase().includes(lq) ||
+               i.highlightText.toLowerCase().includes(lq)
+        );
+      }
+    } else if (activeView.type === 'pinned') {
+      filtered = insights.filter(i => i.pinned);
+    } else if (activeView.type === 'recent') {
+      // Recent insights (show all insights in reverse chronological order)
+      filtered = insights;
+    }
+
+    return filtered;
+  }, [insights, activeView, collections, globalQuery, localQuery]);
+
+  // CRUD Collection Handlers
+  async function handleCreateCollection(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newCollectionName.trim();
+    if (!name) return;
+
+    try {
+      const newColl = await createCollection(name);
+      setNewCollectionName('');
+      setIsCreatingCollection(false);
+      await refresh();
+      setActiveView({ type: 'collection', id: newColl.id });
+      setGlobalQuery('');
+      setLocalQuery('');
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleRenameCollection(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeCollection || !editedName.trim()) return;
+
+    try {
+      await renameCollection(activeCollection.id, editedName.trim());
+      setIsEditingCollectionName(false);
+      await refresh();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleDeleteCollection() {
+    if (!activeCollection || activeCollection.id === 'my-insights') return;
+
+    if (confirm(`Warning: Deleting the collection "${activeCollection.name}" will permanently delete all insights inside it. Are you sure you want to continue?`)) {
+      try {
+        await deleteCollection(activeCollection.id);
+        setActiveView({ type: 'collection', id: 'my-insights' });
+        await refresh();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  }
+
+  // Insight Handlers
+  async function handleTogglePin(id: string, pinned: boolean) {
+    await updateInsight(id, { pinned });
+    refresh();
+  }
+
+  async function handleMoveCollection(id: string, targetCollectionId: string) {
+    await updateInsight(id, { collectionId: targetCollectionId });
+    refresh();
+  }
+
+  async function handleDeleteInsight(id: string) {
     const insightToDelete = insights.find((i) => i.id === id);
     if (insightToDelete && insightToDelete.selectionId) {
       const key = `insightvault_local_highlights_${insightToDelete.conversationId}`;
@@ -85,6 +246,7 @@ export default function App() {
     });
   }
 
+  // Backup handlers
   async function handleExport() {
     const json = await exportVault();
     const blob = new Blob([json], { type: 'application/json' });
@@ -106,7 +268,7 @@ export default function App() {
       const text = await file.text();
       try {
         const count = await importVault(text);
-        setImportMessage(`Imported ${count} insight${count === 1 ? '' : 's'}`);
+        setImportMessage(`Imported ${count} insights`);
         refresh();
       } catch {
         setImportMessage('Import failed - check the file format');
@@ -117,81 +279,308 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 text-gray-900 font-sans relative">
-      {/* Header */}
-      <div className="px-4 pt-4 pb-4 border-b border-gray-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="text-xl">💡</span>
-          <h1 className="text-lg font-semibold text-gray-900">InsightVault</h1>
-        </div>
+    <div className="flex h-screen bg-slate-50 text-slate-800 font-sans relative overflow-hidden">
+      {/* Sidebar Navigation */}
+      <div className="w-64 flex-shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between h-full">
+        {/* Top Navigation */}
+        <div className="flex-1 overflow-y-auto py-5 flex flex-col gap-5">
+          {/* Logo & Header */}
+          <div className="px-5 flex items-center gap-2.5">
+            <img src="icons/icon48.png" className="w-7 h-7 object-contain" alt="InsightVault Logo" />
+            <h1 className="text-base font-bold text-slate-900 tracking-tight">InsightVault</h1>
+          </div>
 
-        {/* Search Input */}
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search insights..."
-          className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-white"
-        />
+          {/* Search Field */}
+          <div className="px-4 relative">
+            <div className="absolute inset-y-0 left-7 flex items-center pointer-events-none">
+              <SearchIcon />
+            </div>
+            <input
+              type="text"
+              value={globalQuery}
+              onChange={(e) => {
+                setGlobalQuery(e.target.value);
+                setLocalQuery(''); // Clear local query in global search mode
+              }}
+              placeholder="Search Insights..."
+              className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+            />
+          </div>
 
-        {/* Collection Chips */}
-        <div className="flex gap-2 mt-3 flex-wrap">
-          {['All', ...collections].map((collection) => (
+          {/* Collections Section */}
+          <div className="flex flex-col gap-1.5">
+            <div className="px-5 flex items-center justify-between">
+              <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Collections</span>
+              <button
+                onClick={() => {
+                  setIsCreatingCollection(!isCreatingCollection);
+                  setNewCollectionName('');
+                }}
+                className="p-1 rounded-md hover:bg-slate-100 transition-colors"
+                title="Create New Collection"
+              >
+                <PlusIcon />
+              </button>
+            </div>
+
+            {/* Inline Collection Creator */}
+            {isCreatingCollection && (
+              <form onSubmit={handleCreateCollection} className="px-4 py-1.5 flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newCollectionName}
+                  onChange={(e) => setNewCollectionName(e.target.value)}
+                  placeholder="New collection name..."
+                  className="flex-1 text-xs border border-slate-300 rounded px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                />
+                <button
+                  type="submit"
+                  className="bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded px-3.5 py-1 transition-colors"
+                >
+                  Create
+                </button>
+              </form>
+            )}
+
+            {/* Collections List */}
+            <div className="flex flex-col px-2">
+              {collections.map((coll) => {
+                const isActive = activeView.type === 'collection' && activeView.id === coll.id && globalQuery.trim() === '';
+                const count = collectionCounts[coll.id] || 0;
+                
+                return (
+                  <button
+                    key={coll.id}
+                    onClick={() => {
+                      setActiveView({ type: 'collection', id: coll.id });
+                      setGlobalQuery('');
+                      setLocalQuery('');
+                      setIsEditingCollectionName(false);
+                    }}
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-teal-50 text-teal-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 truncate">
+                      <FolderIcon active={isActive} />
+                      <span className="truncate">{coll.name}</span>
+                    </div>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${isActive ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-500'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Quick Filters */}
+          <div className="flex flex-col gap-1 px-2 border-t border-slate-100 pt-4">
             <button
-              key={collection}
-              onClick={() => setActiveCollection(collection)}
-              className={`text-xs px-3 py-1.5 rounded-full font-medium transition-all duration-200 ${
-                activeCollection === collection
-                  ? 'bg-teal-500 text-white shadow-sm'
-                  : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+              onClick={() => {
+                setActiveView({ type: 'pinned' });
+                setGlobalQuery('');
+                setLocalQuery('');
+              }}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                activeView.type === 'pinned' && globalQuery.trim() === ''
+                  ? 'bg-amber-50 text-amber-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              {collection}
+              <PinIcon active={activeView.type === 'pinned' && globalQuery.trim() === ''} />
+              <span>Pinned Insights</span>
             </button>
-          ))}
+            <button
+              onClick={() => {
+                setActiveView({ type: 'recent' });
+                setGlobalQuery('');
+                setLocalQuery('');
+              }}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                activeView.type === 'recent' && globalQuery.trim() === ''
+                  ? 'bg-slate-100 text-slate-900 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <RecentIcon />
+              <span>Recent Insights</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Bottom Actions */}
+        <div className="p-4 border-t border-slate-100 flex flex-col gap-3.5 bg-slate-50">
+          <div className="flex items-center gap-2 text-slate-400">
+            <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span className="text-[10px] font-bold uppercase tracking-wider">Backup & Restore</span>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={handleExport}
+              className="w-full text-left rounded-lg p-2.5 border border-slate-200 hover:bg-white transition-all hover:border-slate-300 bg-slate-50 shadow-sm"
+            >
+              <div className="text-xs font-semibold text-slate-700">Backup Vault</div>
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-normal">
+                Download a local backup of your saved insights.
+              </div>
+            </button>
+
+            <button
+              onClick={handleImport}
+              className="w-full text-left rounded-lg p-2.5 border border-slate-200 hover:bg-white transition-all hover:border-slate-300 bg-slate-50 shadow-sm"
+            >
+              <div className="text-xs font-semibold text-slate-700">Restore Backup</div>
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-normal">
+                Restore your vault from a backup file.
+              </div>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Insights List */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
-        {filtered.length === 0 ? (
-          <div className="text-sm text-gray-500 text-center mt-12 px-6">
-            <div className="mb-2 text-2xl">🔍</div>
-            {insights.length === 0
-              ? 'No insights yet.\nHighlight text in ChatGPT to get started.'
-              : 'Nothing matches your search.'}
+      {/* Main Panel */}
+      <div className="flex-grow flex flex-col overflow-hidden h-full">
+        {/* Header Section */}
+        <div className="px-6 py-4.5 bg-white border-b border-slate-200 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            {/* Title / Action headers */}
+            <div className="flex-grow">
+              {globalQuery.trim() !== '' ? (
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="text-base font-bold text-slate-900">Search Results</h2>
+                  <p className="text-xs text-slate-400">Found {displayedInsights.length} matching insights</p>
+                </div>
+              ) : activeView.type === 'collection' && activeCollection ? (
+                <div className="flex items-center justify-between w-full">
+                  {isEditingCollectionName ? (
+                    <form onSubmit={handleRenameCollection} className="flex items-center gap-2 w-full max-w-md">
+                      <input
+                        type="text"
+                        required
+                        value={editedName}
+                        onChange={(e) => setEditedName(e.target.value)}
+                        className="text-sm border border-slate-300 rounded px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-teal-500 w-full"
+                      />
+                      <button
+                        type="submit"
+                        className="bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded px-3 py-1.5 transition-colors"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingCollectionName(false)}
+                        className="border border-slate-300 hover:bg-slate-50 text-slate-600 font-semibold text-xs rounded px-3 py-1.5 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between w-full">
+                      <div className="flex flex-col gap-0.5">
+                        <h2 className="text-base font-bold text-slate-900">{activeCollection.name}</h2>
+                        <p className="text-xs text-slate-400">{displayedInsights.length} insights</p>
+                      </div>
+
+                      {/* Collection Actions (Rename/Delete only for custom collections) */}
+                      {activeCollection.id !== 'my-insights' && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setIsEditingCollectionName(true);
+                              setEditedName(activeCollection.name);
+                            }}
+                            className="text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
+                          >
+                            Rename
+                          </button>
+                          <button
+                            onClick={handleDeleteCollection}
+                            className="text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-500 transition-colors"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : activeView.type === 'pinned' ? (
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="text-base font-bold text-slate-900">Pinned Insights</h2>
+                  <p className="text-xs text-slate-400">{displayedInsights.length} pinned insights</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="text-base font-bold text-slate-900">Recent Insights</h2>
+                  <p className="text-xs text-slate-400">{displayedInsights.length} insights total</p>
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          filtered.map((insight) => (
-            <InsightCard
-              key={insight.id}
-              insight={insight}
-              onOpenContext={handleOpenContext}
-              onDelete={handleDelete}
+        </div>
+
+        {/* Collection Local Search Bar */}
+        {globalQuery.trim() === '' && activeView.type === 'collection' && (
+          <div className="px-6 py-2.5 bg-white border-b border-slate-100 flex items-center relative">
+            <div className="absolute inset-y-0 left-9 flex items-center pointer-events-none">
+              <SearchIcon />
+            </div>
+            <input
+              type="text"
+              value={localQuery}
+              onChange={(e) => setLocalQuery(e.target.value)}
+              placeholder="Search within collection..."
+              className="w-full text-xs border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500 transition-all"
             />
-          ))
+          </div>
         )}
+
+        {/* Main List */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
+          {displayedInsights.length === 0 ? (
+            <div className="text-center py-20 flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                <SearchIcon />
+              </div>
+              <p className="text-sm font-medium text-slate-500">
+                {globalQuery.trim() !== ''
+                  ? 'No matching insights found in vault.'
+                  : localQuery.trim() !== ''
+                  ? 'No matching insights inside this collection.'
+                  : insights.length === 0
+                  ? 'No insights saved yet. Highlight text in ChatGPT to get started.'
+                  : 'This collection is currently empty.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4.5">
+              {displayedInsights.map((insight) => (
+                <InsightCard
+                  key={insight.id}
+                  insight={insight}
+                  collections={collections}
+                  onOpenContext={handleOpenContext}
+                  onDelete={handleDeleteInsight}
+                  onTogglePin={handleTogglePin}
+                  onMoveCollection={handleMoveCollection}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Footer */}
-      <div className="px-4 py-3 border-t border-gray-200 bg-white flex items-center justify-between gap-2">
-        <button
-          onClick={handleExport}
-          className="flex-1 text-xs px-2 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors text-gray-700 font-medium"
-        >
-          ⬇ Export
-        </button>
-        <button
-          onClick={handleImport}
-          className="flex-1 text-xs px-2 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors text-gray-700 font-medium"
-        >
-          ⬆ Import
-        </button>
-      </div>
-
-      {/* Import Toast */}
+      {/* Backup Toast Message */}
       {importMessage && (
-        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 text-xs bg-gray-900 text-white px-3 py-2 rounded-lg shadow-lg">
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs font-semibold bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl z-50 transition-all duration-300">
           {importMessage}
         </div>
       )}

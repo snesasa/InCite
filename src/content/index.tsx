@@ -5,19 +5,25 @@ import {
   getMessageId,
   getContextSnippet,
 } from '../lib/chatgpt-dom';
-import type { SaveMode } from '../types/insight';
-import type { Insight } from '../types/insight';
+import type { Insight, Collection } from '../types/insight';
 import './content.css';
 
 console.log('[InsightVault] Content script loaded');
 
 // Helper to check if the extension context is still active/valid
 function isContextValid(): boolean {
-  return typeof chrome !== 'undefined' && chrome.runtime !== undefined && chrome.storage !== undefined;
+  try {
+    return typeof chrome !== 'undefined' && 
+           chrome.runtime !== undefined && 
+           chrome.runtime.id !== undefined && 
+           chrome.storage !== undefined;
+  } catch (e) {
+    return false;
+  }
 }
 
 // Helper to send messages to background script
-async function saveInsightViaBackground(insight: Insight): Promise<number> {
+async function saveInsightViaBackground(insight: Insight): Promise<string> {
   if (!isContextValid()) {
     throw new Error('Extension context invalidated. Please refresh the page.');
   }
@@ -30,10 +36,44 @@ async function saveInsightViaBackground(insight: Insight): Promise<number> {
         } else if (response?.error) {
           reject(new Error(response.error));
         } else {
-          resolve(response?.id || 0);
+          resolve(response?.id || '');
         }
       }
     );
+  });
+}
+
+async function getCollectionsViaBackground(): Promise<Collection[]> {
+  if (!isContextValid()) {
+    throw new Error('Extension context invalidated. Please refresh the page.');
+  }
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_GET_COLLECTIONS' }, (response) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else if (response?.error) {
+        reject(new Error(response.error));
+      } else {
+        resolve(response?.collections || []);
+      }
+    });
+  });
+}
+
+async function createCollectionViaBackground(name: string): Promise<Collection> {
+  if (!isContextValid()) {
+    throw new Error('Extension context invalidated. Please refresh the page.');
+  }
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_CREATE_COLLECTION', name }, (response) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else if (response?.error) {
+        reject(new Error(response.error));
+      } else {
+        resolve(response?.collection);
+      }
+    });
   });
 }
 
@@ -370,6 +410,7 @@ class SelectionMenu {
   private currentRange: Range | null = null;
   private mutationObserver: MutationObserver | null = null;
   private lastUrl = '';
+  private unsavedInsightIdsSavedThisSession: string[] = [];
 
   constructor() {
     this.lastUrl = window.location.href;
@@ -400,11 +441,19 @@ class SelectionMenu {
 
   private setupMutationObserver() {
     this.mutationObserver = new MutationObserver(() => {
+      if (!isContextValid()) {
+        if (this.mutationObserver) {
+          this.mutationObserver.disconnect();
+        }
+        return;
+      }
+
       if (window.location.href !== this.lastUrl) {
         this.lastUrl = window.location.href;
         this.loadConversationState();
       } else {
         this.applyAllStoredHighlightsToDOM();
+        this.checkAndProcessPendingScroll();
       }
     });
 
@@ -433,6 +482,29 @@ class SelectionMenu {
       this.localHighlights = [];
       this.clearAllHighlightsFromDOM();
       return;
+    }
+
+    // Check if we transitioned from 'unsaved' to a real conversation UUID
+    if (this.conversationId === 'unsaved' && this.unsavedInsightIdsSavedThisSession.length > 0) {
+      const idsToUpdate = [...this.unsavedInsightIdsSavedThisSession];
+      this.unsavedInsightIdsSavedThisSession = [];
+      try {
+        await new Promise<void>((resolve, reject) => {
+          chrome.runtime.sendMessage({
+            type: 'INSIGHTVAULT_UPDATE_UNSAVED_CONVERSATION_ID',
+            insightIds: idsToUpdate,
+            newConversationId: convoId,
+            newConversationTitle: getConversationTitle()
+          }, (res) => {
+            if (chrome.runtime.lastError) reject(chrome.runtime.lastError);
+            else if (res?.error) reject(new Error(res.error));
+            else resolve();
+          });
+        });
+        console.log(`[InsightVault] Migrated ${idsToUpdate.length} unsaved insights to new conversation ID: ${convoId}`);
+      } catch (err) {
+        console.error('[InsightVault] Failed to migrate unsaved insights:', err);
+      }
     }
     
     this.conversationId = convoId;
@@ -468,6 +540,44 @@ class SelectionMenu {
 
     // Apply highlights to DOM
     this.applyAllStoredHighlightsToDOM();
+    this.checkAndProcessPendingScroll();
+  }
+
+  private async checkAndProcessPendingScroll() {
+    if (this.isGlowing) return;
+    const convoId = getConversationId();
+    if (!convoId || convoId === 'unsaved') return;
+
+    if (!isContextValid()) return;
+
+    const key = `insightvault_pending_scroll_${convoId}`;
+    try {
+      const res = await new Promise<any>((resolve) => {
+        chrome.storage.local.get([key], (r) => resolve(r));
+      });
+      const pending = res[key];
+      if (pending) {
+        // Check if the message element is in the DOM
+        const messageEl = document.querySelector(`[data-message-id="${pending.messageId}"]`);
+        if (messageEl) {
+          // Found it! Let's clear the pending scroll first so we don't trigger it again
+          await new Promise<void>((resolve) => {
+            chrome.storage.local.remove([key], () => resolve());
+          });
+          // Perform the scroll and glow
+          this.scrollToAndGlowSelection(pending);
+        } else {
+          // If the pending scroll is too old (e.g. older than 60 seconds), discard it to avoid stale scrolls
+          if (Date.now() - pending.timestamp > 60000) {
+            await new Promise<void>((resolve) => {
+              chrome.storage.local.remove([key], () => resolve());
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[InsightVault] Error checking pending scroll:', e);
+    }
   }
 
   private applyAllStoredHighlightsToDOM() {
@@ -587,26 +697,17 @@ class SelectionMenu {
       document.body.appendChild(this.menuElement);
 
       this.menuElement.innerHTML = `
-        <button class="insightvault-menu-btn" data-mode="highlight" title="Save highlight">
-          <span class="insightvault-icon">✎</span>
-          Highlight
-        </button>
-        <button class="insightvault-menu-btn" data-mode="bookmark" title="Create bookmark">
-          <span class="insightvault-icon">🔖</span>
-          Bookmark
-        </button>
-        <button class="insightvault-menu-btn insightvault-menu-primary" data-mode="both" title="Save both to vault">
+        <button class="insightvault-menu-btn insightvault-menu-primary" id="insightvault-open-modal-btn" title="Save highlight/bookmark">
           <span class="insightvault-icon">✓</span>
-          Save both
+          Save Insight
         </button>
       `;
 
-      this.menuElement.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          const mode = (btn as HTMLElement).getAttribute('data-mode') as SaveMode;
-          await this.handleSave(mode);
-        });
+      const btn = this.menuElement.querySelector('#insightvault-open-modal-btn') as HTMLButtonElement;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.hide();
+        this.showModal();
       });
     }
 
@@ -625,7 +726,126 @@ class SelectionMenu {
     this.position = null;
   }
 
-  private async handleSave(mode: SaveMode) {
+  private showModal() {
+    getCollectionsViaBackground().then((collections) => {
+      const defaultName = this.selectedText.length > 60 ? this.selectedText.slice(0, 60) + '…' : this.selectedText;
+
+      let modalOverlay = document.getElementById('insightvault-modal-overlay') as HTMLDivElement | null;
+      if (!modalOverlay) {
+        modalOverlay = document.createElement('div');
+        modalOverlay.id = 'insightvault-modal-overlay';
+        modalOverlay.className = 'insightvault-modal-overlay';
+        document.body.appendChild(modalOverlay);
+      }
+
+      const collectionsHTML = collections.map((coll) => `
+        <label class="insightvault-collection-option">
+          <input type="radio" name="insightvault-collection-select" value="${coll.id}" ${coll.id === 'my-insights' ? 'checked' : ''}>
+          <span class="insightvault-radio-label">${coll.name}</span>
+        </label>
+      `).join('');
+
+      modalOverlay.innerHTML = `
+        <div class="insightvault-modal">
+          <div class="insightvault-modal-header">
+            <h3>Save Insight</h3>
+          </div>
+          <div class="insightvault-modal-body">
+            <div class="insightvault-field">
+              <label for="insightvault-name-input">Insight Name <span class="insightvault-required">*</span></label>
+              <input type="text" id="insightvault-name-input" class="insightvault-text-input" value="${defaultName}" required>
+            </div>
+            
+            <div class="insightvault-field">
+              <label>Save To</label>
+              <div class="insightvault-collections-list">
+                ${collectionsHTML}
+              </div>
+              <div class="insightvault-create-collection-inline">
+                <input type="text" id="insightvault-new-collection-input" class="insightvault-text-input-sm" placeholder="Create new collection...">
+                <button type="button" id="insightvault-add-collection-btn" class="insightvault-btn-sm">+ Create</button>
+              </div>
+            </div>
+          </div>
+          <div class="insightvault-modal-footer">
+            <button type="button" id="insightvault-cancel-btn" class="insightvault-btn-secondary">Cancel</button>
+            <button type="button" id="insightvault-save-btn" class="insightvault-btn-primary">Save Insight</button>
+          </div>
+        </div>
+      `;
+
+      modalOverlay.style.display = 'flex';
+
+      const nameInput = document.getElementById('insightvault-name-input') as HTMLInputElement;
+      const newCollectionInput = document.getElementById('insightvault-new-collection-input') as HTMLInputElement;
+      const addCollectionBtn = document.getElementById('insightvault-add-collection-btn') as HTMLButtonElement;
+      const cancelBtn = document.getElementById('insightvault-cancel-btn') as HTMLButtonElement;
+      const saveBtn = document.getElementById('insightvault-save-btn') as HTMLButtonElement;
+      const collectionsListContainer = modalOverlay.querySelector('.insightvault-collections-list') as HTMLDivElement;
+
+      addCollectionBtn.addEventListener('click', async () => {
+        const name = newCollectionInput.value.trim();
+        if (!name) return;
+
+        try {
+          addCollectionBtn.disabled = true;
+          const newColl = await createCollectionViaBackground(name);
+          newCollectionInput.value = '';
+
+          const label = document.createElement('label');
+          label.className = 'insightvault-collection-option';
+          label.innerHTML = `
+            <input type="radio" name="insightvault-collection-select" value="${newColl.id}" checked>
+            <span class="insightvault-radio-label">${newColl.name}</span>
+          `;
+          collectionsListContainer.appendChild(label);
+        } catch (error) {
+          console.error('[InsightVault] Failed to create collection:', error);
+          alert('Failed to create collection.');
+        } finally {
+          addCollectionBtn.disabled = false;
+        }
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        modalOverlay!.style.display = 'none';
+        window.getSelection()?.removeAllRanges();
+      });
+
+      saveBtn.addEventListener('click', async () => {
+        const title = nameInput.value.trim();
+        if (!title) {
+          nameInput.focus();
+          nameInput.classList.add('insightvault-input-error');
+          return;
+        }
+
+        const selectedCollectionInput = modalOverlay!.querySelector('input[name="insightvault-collection-select"]:checked') as HTMLInputElement;
+        const collectionId = selectedCollectionInput ? selectedCollectionInput.value : 'my-insights';
+
+        try {
+          saveBtn.disabled = true;
+          saveBtn.innerText = 'Saving...';
+
+          await this.executeSave(title, collectionId, true, true);
+
+          modalOverlay!.style.display = 'none';
+          window.getSelection()?.removeAllRanges();
+        } catch (error) {
+          console.error('[InsightVault] Failed to save:', error);
+          showToast('Error saving');
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerText = 'Save Insight';
+        }
+      });
+    }).catch((err) => {
+      console.error('[InsightVault] Failed to get collections:', err);
+      showToast('❌ Failed to load collections. Please refresh.');
+    });
+  }
+
+  private async executeSave(title: string, collectionId: string, doHighlight: boolean, doBookmark: boolean) {
     if (!this.selectedText || !this.currentRange || this.isLoading) return;
 
     if (!isContextValid()) {
@@ -646,7 +866,7 @@ class SelectionMenu {
 
     const uniqueSelectionId = `sel_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const pageUrl = window.location.href;
-    const timestamp = Date.now();
+    const timestamp = new Date().toISOString();
 
     const { domPath, startOffset, endOffset } = serializeRange(this.currentRange, messageEl);
 
@@ -654,7 +874,7 @@ class SelectionMenu {
       id: uniqueSelectionId,
       text: this.selectedText,
       url: pageUrl,
-      timestamp,
+      timestamp: Date.now(),
       domPath,
       startOffset,
       endOffset,
@@ -662,28 +882,23 @@ class SelectionMenu {
     };
 
     try {
-      if (mode === 'highlight' || mode === 'both') {
+      if (doHighlight) {
         highlightRange(this.currentRange, uniqueSelectionId);
         await saveLocalHighlight(this.conversationId, selectionObj);
         this.localHighlights.push(selectionObj);
       }
 
-      if (mode === 'bookmark' || mode === 'both') {
-        const title =
-          this.selectedText.length > 60
-            ? this.selectedText.slice(0, 60) + '…'
-            : this.selectedText;
-
+      if (doBookmark) {
         const newInsight: Insight = {
           title,
           highlightText: this.selectedText,
           contextSnippet: getContextSnippet(messageEl, this.selectedText),
-          tags: [],
-          collection: 'Uncategorized',
+          collectionId,
           conversationId: this.conversationId,
           conversationTitle: getConversationTitle(),
           messageId: this.messageId,
           createdAt: timestamp,
+          pinned: false,
           selectionId: uniqueSelectionId,
           domPath,
           startOffset,
@@ -692,6 +907,10 @@ class SelectionMenu {
         };
 
         const insightId = await saveInsightViaBackground(newInsight);
+
+        if (this.conversationId === 'unsaved' && insightId) {
+          this.unsavedInsightIdsSavedThisSession.push(insightId);
+        }
 
         chrome.runtime.sendMessage({
           type: 'INSIGHTVAULT_INSIGHT_SAVED',
@@ -703,19 +922,18 @@ class SelectionMenu {
       }
 
       this.hide();
-      window.getSelection()?.removeAllRanges();
 
       const toastMsg =
-        mode === 'highlight'
-          ? '✨ Highlight added'
-          : mode === 'bookmark'
-          ? '🔖 Bookmark saved'
-          : '💾 Saved to vault';
+        doHighlight && doBookmark
+          ? 'Saved to vault'
+          : doHighlight
+          ? 'Highlight added'
+          : 'Bookmark saved';
       showToast(toastMsg);
 
     } catch (error) {
       console.error('[InsightVault] Failed to save:', error);
-      showToast('❌ Error saving');
+      showToast('Error saving');
     } finally {
       this.isLoading = false;
     }
@@ -734,6 +952,12 @@ class SelectionMenu {
 
   private async scrollToAndGlowSelection(message: any) {
     const { messageId, highlightText, selectionId, domPath, startOffset, endOffset } = message;
+
+    // Clear pending scroll for this conversation if any
+    if (isContextValid() && this.conversationId) {
+      const pendingKey = `insightvault_pending_scroll_${this.conversationId}`;
+      chrome.storage.local.remove([pendingKey]).catch(() => {});
+    }
 
     this.isGlowing = true;
 

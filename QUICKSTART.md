@@ -9,7 +9,7 @@ InsightVault is a Chrome extension that lets you highlight text in ChatGPT and s
 1. **Highlight text** in ChatGPT → Floating menu appears (teal "Save both" button)
 2. **Click "Save both"** → Insight is saved to IndexedDB (browser storage)
 3. **Click extension icon** → Sidebar opens showing all saved insights
-4. **Search or filter** → Find insights by text, tags, or collection
+4. **Search or filter** → Find insights by text or collection
 5. **Click "Glow context"** → Jump back to that message in the conversation with a teal glow animation
 
 ---
@@ -59,12 +59,11 @@ Appears when you highlight text in ChatGPT with 3 save modes:
 - **✓ Save both** - Full metadata (recommended)
 
 ### Sidebar Panel
-- **Search bar** - Full-text search (title, highlights, tags, conversations)
+- **Search bar** - Full-text search (title, highlights, conversations)
 - **Collection chips** - Filter by collection (auto-created as you save)
 - **Insight cards** showing:
-  - Collection tag (color-coded)
+  - Collection name (color-coded)
   - Highlighted text with coral left border
-  - Tags
   - Conversation reference
   - "✨ Glow context" button to jump back
   - Delete button
@@ -83,7 +82,6 @@ Each saved insight contains:
   id: number                      // Auto-generated
   title: string                   // First 60 chars of highlight
   highlightText: string           // The actual text you highlighted
-  tags: string[]                  // User-added tags
   collection: string              // Collection name (Uncategorized by default)
   conversationId: string          // ChatGPT conversation ID
   conversationTitle: string       // Chat title from page
@@ -104,13 +102,6 @@ Each saved insight contains:
 ---
 
 ## 🔧 Common Tasks
-
-### Add Tags to an Insight
-Currently manual - edit the DB via DevTools Console:
-```javascript
-const db = new InsightVaultDB();
-await db.insights.update(insightId, { tags: ['react', 'hooks'] });
-```
 
 ### Delete All Insights
 ```javascript
@@ -146,7 +137,6 @@ Use the "⬇ Export" button in the sidebar - saves as JSON file.
 
 ## 📈 Next Steps
 
-- **Auto-tagging** - Use ML to suggest tags
 - **Themes** - Light/dark mode
 - **Cloud sync** - Optional Supabase backend
 - **Analytics** - Track what you learn most from

@@ -5,7 +5,6 @@ const FUSE_OPTIONS = {
   keys: [
     { name: 'title', weight: 2 },
     { name: 'highlightText', weight: 2 },
-    { name: 'tags', weight: 1.5 },
     { name: 'collection', weight: 1 },
     { name: 'conversationTitle', weight: 1 },
   ],

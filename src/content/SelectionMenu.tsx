@@ -85,12 +85,12 @@ export default function SelectionMenu() {
         title,
         highlightText: selectedText,
         contextSnippet,
-        tags: [],
-        collection: 'Uncategorized',
+        collectionId: 'my-insights',
         conversationId,
         conversationTitle: getConversationTitle(),
         messageId,
-        createdAt: Date.now(),
+        createdAt: new Date().toISOString(),
+        pinned: false,
       });
 
       const label =

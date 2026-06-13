@@ -1,30 +1,8 @@
-import type { Insight } from '../types/insight';
+import { useEffect, useState } from 'react';
+import type { Insight, Collection } from '../types/insight';
 
-const COLLECTION_COLORS: Record<string, string> = {
-  Uncategorized: 'bg-gray-100 text-gray-700',
-  Saved: 'bg-teal-100 text-teal-700',
-  Active: 'bg-teal-100 text-teal-700',
-};
-
-// Teal-based palette for collections
-const FALLBACK_COLORS = [
-  'bg-teal-100 text-teal-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-cyan-100 text-cyan-700',
-  'bg-green-100 text-green-700',
-  'bg-teal-200 text-teal-800',
-];
-
-function collectionColor(collection: string): string {
-  if (COLLECTION_COLORS[collection]) return COLLECTION_COLORS[collection];
-  let hash = 0;
-  for (let i = 0; i < collection.length; i++) {
-    hash = (hash * 31 + collection.charCodeAt(i)) % FALLBACK_COLORS.length;
-  }
-  return FALLBACK_COLORS[hash];
-}
-
-function timeAgo(timestamp: number): string {
+function timeAgo(timestampStr: string): string {
+  const timestamp = new Date(timestampStr).getTime();
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
   if (seconds < 60) return 'just now';
   const minutes = Math.floor(seconds / 60);
@@ -38,72 +16,116 @@ function timeAgo(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
+export function RelativeTimestamp({ timestamp }: { timestamp: string }) {
+  const [timeStr, setTimeStr] = useState(() => timeAgo(timestamp));
+
+  useEffect(() => {
+    const update = () => setTimeStr(timeAgo(timestamp));
+    update();
+    const interval = setInterval(update, 30000);
+    return () => clearInterval(interval);
+  }, [timestamp]);
+
+  return <span className="text-xs text-slate-400 font-medium">{timeStr}</span>;
+}
+
 interface InsightCardProps {
   insight: Insight;
+  collections: Collection[];
   onOpenContext: (insight: Insight) => void;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
+  onTogglePin: (id: string, pinned: boolean) => void;
+  onMoveCollection: (id: string, collectionId: string) => void;
 }
 
 export default function InsightCard({
   insight,
+  collections,
   onOpenContext,
   onDelete,
+  onTogglePin,
+  onMoveCollection,
 }: InsightCardProps) {
+  const currentCollection = collections.find(c => c.id === insight.collectionId);
+  const collectionName = currentCollection ? currentCollection.name : 'My Insights';
+
   return (
-    <div className="border border-gray-200 rounded-lg p-3 flex flex-col gap-2 bg-white hover:shadow-md transition-shadow duration-200">
-      {/* Header: Collection & Timestamp */}
-      <div className="flex items-start justify-between gap-2">
-        <span
-          className={`text-xs px-2 py-1 rounded-md font-medium ${collectionColor(
-            insight.collection
-          )}`}
-        >
-          {insight.collection}
+    <div className="border border-slate-200 rounded-xl p-4 flex flex-col gap-3.5 bg-white hover:shadow-lg hover:border-slate-300 transition-all duration-200">
+      {/* Top Meta info */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] tracking-wider uppercase font-semibold text-teal-600 bg-teal-50 px-2.5 py-1 rounded-md">
+          {collectionName}
         </span>
-        <span className="text-xs text-gray-500 whitespace-nowrap font-medium">
-          {timeAgo(insight.createdAt)}
-        </span>
+        <RelativeTimestamp timestamp={insight.createdAt} />
       </div>
 
-      {/* Highlighted Text */}
-      <p className="text-sm leading-relaxed text-gray-800 bg-gray-50 border-l-2 border-coral-500 px-2.5 py-2 rounded">
+      {/* Visually Dominant Name (Title) */}
+      <div className="flex flex-col gap-1">
+        <h4 className="text-base font-bold text-slate-900 leading-snug">
+          {insight.title}
+        </h4>
+      </div>
+
+      {/* Highlighted text quote */}
+      <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic">
         "{insight.highlightText}"
       </p>
 
-      {/* Tags */}
-      {insight.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {insight.tags.map((tag) => (
-            <span
-              key={tag}
-              className="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Conversation Reference */}
-      <div className="text-xs text-gray-500 truncate px-0.5">
-        📄 {insight.conversationTitle}
+      {/* Conversation reference below quote */}
+      <div className="text-xs text-slate-400 font-medium truncate">
+        From: {insight.conversationTitle}
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <button
-          onClick={() => onOpenContext(insight)}
-          className="flex-1 text-xs px-2 py-1.5 rounded-lg border border-teal-300 text-teal-700 hover:bg-teal-50 font-medium transition-colors"
-        >
-          ✨ Glow context
-        </button>
-        <button
-          onClick={() => insight.id && onDelete(insight.id)}
-          className="text-xs px-2 py-1.5 rounded-lg border border-gray-300 text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-300 transition-colors"
-          aria-label="Delete insight"
-        >
-          ✕
-        </button>
+      {/* Footer Organization dropdown & Action items */}
+      <div className="flex flex-col gap-3 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-between gap-2">
+          {/* Move to another collection selector */}
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <span>Move:</span>
+            <select
+              value={insight.collectionId}
+              onChange={(e) => insight.id && onMoveCollection(insight.id, e.target.value)}
+              className="bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-600 font-medium focus:outline-none focus:ring-1 focus:ring-teal-500 transition-colors"
+            >
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Take Me There Action */}
+          <button
+            onClick={() => onOpenContext(insight)}
+            className="flex-1 text-xs px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-sm transition-colors text-center"
+          >
+            Take Me There
+          </button>
+          
+          {/* Pin/Unpin Action */}
+          <button
+            onClick={() => insight.id && onTogglePin(insight.id, !insight.pinned)}
+            className={`text-xs px-3 py-2 rounded-lg border font-semibold transition-colors ${
+              insight.pinned
+                ? 'border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100'
+                : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            {insight.pinned ? 'Pinned' : 'Pin'}
+          </button>
+
+          {/* Delete Action */}
+          <button
+            onClick={() => insight.id && onDelete(insight.id)}
+            className="text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors font-medium"
+            aria-label="Delete insight"
+          >
+            Delete
+          </button>
+        </div>
       </div>
     </div>
   );
