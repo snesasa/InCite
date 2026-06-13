@@ -9,6 +9,11 @@ export interface Insight {
   conversationTitle: string;
   messageId: string;
   createdAt: number;
+  selectionId?: string;
+  domPath?: string;
+  startOffset?: number;
+  endOffset?: number;
+  pageUrl?: string;
 }
 
 export type SaveMode = 'highlight' | 'bookmark' | 'both';

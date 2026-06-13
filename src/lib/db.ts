@@ -33,6 +33,15 @@ export async function getInsightsByCollection(
     .sortBy('createdAt');
 }
 
+export async function getInsightsByConversation(
+  conversationId: string
+): Promise<Insight[]> {
+  return db.insights
+    .where('conversationId')
+    .equals(conversationId)
+    .toArray();
+}
+
 export async function getCollections(): Promise<string[]> {
   const all = await db.insights.toArray();
   const set = new Set(all.map((i) => i.collection).filter(Boolean));

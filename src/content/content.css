@@ -81,30 +81,100 @@
   }
 }
 
-/* Glow applied to a message block when restoring context */
-.insightvault-glow {
-  background-color: rgba(34, 197, 94, 0.12) !important;
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.3) !important;
-  border-radius: 8px;
-  transition: all 0.3s ease-out;
+/* Persistent Highlight Span */
+.insightvault-highlight {
+  background-color: rgba(20, 184, 166, 0.15) !important; /* Soft teal highlight */
+  border-bottom: 2px solid rgba(20, 184, 166, 0.35) !important;
+  border-radius: 2px !important;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease !important;
+  display: inline;
 }
 
-.insightvault-glow-permanent {
-  background-color: rgba(34, 197, 94, 0.15) !important;
-  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2) !important;
+/* Temporary Glow Span */
+.insightvault-temp-glow {
+  background-color: transparent;
+  border-radius: 2px;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  display: inline;
 }
 
-@keyframes insightvault-glow-pulse {
+/* Glow Animation Class */
+.insightvault-glow-active {
+  animation: insightvault-glow-pulse-sentence 2.4s ease-out forwards !important;
+}
+
+@keyframes insightvault-glow-pulse-sentence {
   0% {
-    background-color: rgba(34, 197, 94, 0.15);
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.1);
+    background-color: rgba(34, 197, 94, 0.45) !important;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.7) !important;
   }
-  50% {
-    background-color: rgba(34, 197, 94, 0.08);
-    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.05);
+  30% {
+    background-color: rgba(34, 197, 94, 0.45) !important;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.7) !important;
   }
   100% {
-    background-color: transparent;
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+    background-color: transparent !important;
+    box-shadow: 0 0 0 rgba(34, 197, 94, 0) !important;
   }
+}
+
+.insightvault-highlight.insightvault-glow-active {
+  animation: insightvault-glow-pulse-highlight 2.4s ease-out forwards !important;
+}
+
+@keyframes insightvault-glow-pulse-highlight {
+  0% {
+    background-color: rgba(34, 197, 94, 0.45) !important;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.7) !important;
+  }
+  30% {
+    background-color: rgba(34, 197, 94, 0.45) !important;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.7) !important;
+  }
+  100% {
+    background-color: rgba(20, 184, 166, 0.15) !important;
+    box-shadow: 0 0 0 rgba(34, 197, 94, 0) !important;
+  }
+}
+
+/* Toast System */
+.insightvault-toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.insightvault-toast {
+  background: rgba(15, 23, 42, 0.9) !important;
+  backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+  padding: 10px 16px !important;
+  border-radius: 8px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  transform: translateY(20px);
+  opacity: 0;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  pointer-events: auto;
+}
+
+.insightvault-toast-show {
+  transform: translateY(0) !important;
+  opacity: 1 !important;
+}
+
+.insightvault-toast-hide {
+  transform: translateY(-20px) !important;
+  opacity: 0 !important;
 }

@@ -51,6 +51,23 @@ export default function App() {
   }, [insights, activeCollection, query]);
 
   async function handleDelete(id: number) {
+    const insightToDelete = insights.find((i) => i.id === id);
+    if (insightToDelete && insightToDelete.selectionId) {
+      const key = `insightvault_local_highlights_${insightToDelete.conversationId}`;
+      chrome.storage.local.get([key], (res) => {
+        const existing = (res[key] || []) as any[];
+        const filtered = existing.filter((h: any) => h.id !== insightToDelete.selectionId);
+        chrome.storage.local.set({ [key]: filtered }, () => {
+          chrome.tabs.query({ active: true }, (tabs) => {
+            tabs.forEach((tab) => {
+              if (tab.id) {
+                chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+              }
+            });
+          });
+        });
+      });
+    }
     await deleteInsight(id);
     refresh();
   }
@@ -61,6 +78,10 @@ export default function App() {
       conversationId: insight.conversationId,
       messageId: insight.messageId,
       highlightText: insight.highlightText,
+      selectionId: insight.selectionId,
+      domPath: insight.domPath,
+      startOffset: insight.startOffset,
+      endOffset: insight.endOffset,
     });
   }
 

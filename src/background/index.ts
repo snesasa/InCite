@@ -1,4 +1,4 @@
-import { addInsight } from '../lib/db';
+import { addInsight, getInsightsByConversation } from '../lib/db';
 import type { Insight } from '../types/insight';
 
 // Open the side panel when the user clicks the extension icon.
@@ -56,6 +56,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           type: 'INSIGHTVAULT_SCROLL_TO_MESSAGE',
           messageId: message.messageId,
           highlightText: message.highlightText,
+          selectionId: message.selectionId,
+          domPath: message.domPath,
+          startOffset: message.startOffset,
+          endOffset: message.endOffset,
         });
         sendResponse({ ok: true });
       } else {
@@ -67,5 +71,21 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
     })();
     return true; // Keep channel open for async response
+  }
+
+  // Fetch insights for a conversation
+  if (message?.type === 'INSIGHTVAULT_GET_CONVERSATION_INSIGHTS') {
+    (async () => {
+      try {
+        const insights = await getInsightsByConversation(message.conversationId);
+        sendResponse({ ok: true, insights });
+      } catch (error) {
+        console.error('[InsightVault] Failed to fetch conversation insights:', error);
+        sendResponse({
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    })();
+    return true;
   }
 });
