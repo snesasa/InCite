@@ -985,7 +985,7 @@ class SelectionMenu {
   }
 
   private async scrollToAndGlowSelection(message: any) {
-    const { messageId, highlightText, selectionId, domPath, startOffset, endOffset } = message;
+    const { insightId, messageId, highlightText, selectionId, domPath, startOffset, endOffset } = message;
 
     // Clear pending scroll for this conversation if any
     if (isContextValid() && this.conversationId) {
@@ -999,25 +999,61 @@ class SelectionMenu {
       this.lastGlowedSpans.forEach(span => span.classList.remove('insightvault-glow-active'));
     }
 
-    let messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+    let messageEl: HTMLElement | null = null;
+
+    if (messageId && messageId !== 'unknown') {
+      messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+      if (!messageEl) {
+        console.log('[InsightVault] Message element not found in DOM (possibly virtualized). Scrolling up to load older messages...');
+        const container = document.querySelector('main div.overflow-y-auto') || 
+                          document.querySelector('div[class*="react-scroll-to-bottom"]') ||
+                          document.documentElement;
+                          
+        let retries = 15;
+        while (retries > 0 && !messageEl) {
+          container.scrollTop = 0; // Scroll to top to trigger loading older messages
+          await new Promise(r => setTimeout(r, 200));
+          messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+          retries--;
+          console.log(`[InsightVault] Retrying scroll-up search for message. Retries left: ${retries}`);
+        }
+      }
+    }
+
+    // Fallback: If messageId is unknown or still not found, search the whole page for the text
     if (!messageEl) {
-      console.log('[InsightVault] Message element not found in DOM (possibly virtualized). Scrolling up to load older messages...');
-      const container = document.querySelector('main div.overflow-y-auto') || 
-                        document.querySelector('div[class*="react-scroll-to-bottom"]') ||
-                        document.documentElement;
-                        
-      let retries = 15;
-      while (retries > 0 && !messageEl) {
-        container.scrollTop = 0; // Scroll to top to trigger loading older messages
-        await new Promise(r => setTimeout(r, 200));
-        messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
-        retries--;
-        console.log(`[InsightVault] Retrying scroll-up search for message. Retries left: ${retries}`);
+      console.log('[InsightVault] Falling back to full page text search for:', highlightText);
+      const range = findTextRange(document.body, highlightText);
+      if (range) {
+        messageEl = getMessageElementFromNode(range.commonAncestorContainer);
+        if (messageEl) {
+          const realMessageId = messageEl.getAttribute('data-message-id') || 'unknown';
+          console.log(`[InsightVault] Located message container dynamically. Real ID: ${realMessageId}`);
+          
+          // Heal the old highlight's range and message ID coordinates in IndexedDB!
+          if (realMessageId !== 'unknown' && isContextValid() && insightId) {
+            try {
+              const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(range, messageEl);
+              chrome.runtime.sendMessage({
+                type: 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES',
+                insightId,
+                messageId: realMessageId,
+                domPath: healedPath,
+                startOffset: healedStart,
+                endOffset: healedEnd
+              }, () => {
+                if (chrome.runtime.lastError) { /* ignore */ }
+              });
+            } catch (err) {
+              console.error('[InsightVault] Failed to serialize range for healing:', err);
+            }
+          }
+        }
       }
     }
 
     if (!messageEl) {
-      console.warn('[InsightVault] Could not find message element after scrolling:', messageId);
+      console.warn('[InsightVault] Could not find message element for text context:', messageId);
       this.isGlowing = false;
       return;
     }

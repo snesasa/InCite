@@ -254,6 +254,7 @@ export default function App() {
   function handleOpenContext(insight: Insight) {
     chrome.runtime.sendMessage({
       type: 'INSIGHTVAULT_OPEN_CONTEXT',
+      insightId: insight.id,
       conversationId: insight.conversationId,
       messageId: insight.messageId,
       highlightText: insight.highlightText,

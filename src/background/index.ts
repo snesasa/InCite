@@ -5,6 +5,7 @@ import {
   createCollection,
   updateUnsavedConversationId,
   healUnsavedInsightsByTitle,
+  updateInsight,
 } from '../lib/db';
 import type { Insight } from '../types/insight';
 
@@ -63,6 +64,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const pendingKey = `insightvault_pending_scroll_${message.conversationId}`;
       await chrome.storage.local.set({
         [pendingKey]: {
+          insightId: message.insightId,
           messageId: message.messageId,
           highlightText: message.highlightText,
           selectionId: message.selectionId,
@@ -80,6 +82,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
         chrome.tabs.sendMessage(target.id, {
           type: 'INSIGHTVAULT_SCROLL_TO_MESSAGE',
+          insightId: message.insightId,
           messageId: message.messageId,
           highlightText: message.highlightText,
           selectionId: message.selectionId,
@@ -97,6 +100,29 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
     })();
     return true; // Keep channel open for async response
+  }
+
+  // Heal an old insight's DOM path and message ID properties
+  if (message?.type === 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES') {
+    (async () => {
+      try {
+        const { insightId, messageId, domPath, startOffset, endOffset } = message;
+        await updateInsight(insightId, {
+          messageId,
+          domPath,
+          startOffset,
+          endOffset
+        });
+        console.log(`[InsightVault] Healed DOM properties for old insight: ${insightId}`);
+        sendResponse({ ok: true });
+      } catch (error) {
+        console.error('[InsightVault] Failed to heal old insight properties:', error);
+        sendResponse({
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    })();
+    return true;
   }
 
   // Update unsaved insights with the new conversation ID and title
