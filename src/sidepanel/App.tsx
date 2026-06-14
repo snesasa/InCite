@@ -66,6 +66,7 @@ export default function App() {
   const [isEditingCollectionName, setIsEditingCollectionName] = useState(false);
   const [editedName, setEditedName] = useState('');
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Load database content
   async function refresh() {
@@ -200,17 +201,20 @@ export default function App() {
     }
   }
 
-  async function handleDeleteCollection() {
+  function handleDeleteCollectionClick() {
+    setShowDeleteConfirm(true);
+  }
+
+  async function confirmDeleteCollection() {
     if (!activeCollection || activeCollection.id === 'my-insights') return;
 
-    if (confirm(`Warning: Deleting the collection "${activeCollection.name}" will permanently delete all insights inside it. Are you sure you want to continue?`)) {
-      try {
-        await deleteCollection(activeCollection.id);
-        setActiveView({ type: 'collection', id: 'my-insights' });
-        await refresh();
-      } catch (err) {
-        console.error(err);
-      }
+    try {
+      await deleteCollection(activeCollection.id);
+      setShowDeleteConfirm(false);
+      setActiveView({ type: 'collection', id: 'my-insights' });
+      await refresh();
+    } catch (err) {
+      console.error(err);
     }
   }
 
@@ -513,13 +517,13 @@ export default function App() {
                             }}
                             className="text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
                           >
-                            Rename
+                            Rename Folder
                           </button>
                           <button
-                            onClick={handleDeleteCollection}
+                            onClick={handleDeleteCollectionClick}
                             className="text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-500 transition-colors"
                           >
-                            Delete
+                            Delete Folder
                           </button>
                         </div>
                       )}
@@ -591,6 +595,42 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {/* Custom Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 border border-slate-100 flex flex-col gap-4 animate-scale-up">
+            <div className="flex items-center gap-3 text-amber-600 bg-amber-50 p-3 rounded-lg">
+              <svg className="w-6 h-6 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <div className="text-xs font-bold uppercase tracking-wider">Warning</div>
+            </div>
+            
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-bold text-slate-900">Delete Folder?</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Deleting the folder <strong className="text-slate-800">"{activeCollection?.name}"</strong> will permanently delete all insights inside it. This action cannot be undone.
+              </p>
+            </div>
+            
+            <div className="flex items-center gap-3 mt-2">
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                className="flex-1 text-xs font-semibold px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDeleteCollection}
+                className="flex-1 text-xs font-semibold px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors shadow-sm"
+              >
+                Delete Folder
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Backup Toast Message */}
       {importMessage && (
