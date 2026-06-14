@@ -516,6 +516,13 @@ class SelectionMenu {
         });
         console.log(`[InsightVault] Migrated ${idsToUpdate.length} unsaved insights to new conversation ID: ${convoId}`);
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (errMsg.includes('context invalidated') || errMsg.includes('Context invalidated')) {
+          if (this.mutationObserver) {
+            this.mutationObserver.disconnect();
+          }
+          return;
+        }
         console.error('[InsightVault] Failed to migrate unsaved insights:', err);
       }
     }
@@ -545,6 +552,13 @@ class SelectionMenu {
         this.bookmarkedInsights = response.insights || [];
       }
     } catch (e) {
+      const errMsg = e instanceof Error ? e.message : String(e);
+      if (errMsg.includes('context invalidated') || errMsg.includes('Context invalidated')) {
+        if (this.mutationObserver) {
+          this.mutationObserver.disconnect();
+        }
+        return;
+      }
       console.error('[InsightVault] Failed to load conversation insights:', e);
     }
 
@@ -589,6 +603,13 @@ class SelectionMenu {
         }
       }
     } catch (e) {
+      const errMsg = e instanceof Error ? e.message : String(e);
+      if (errMsg.includes('context invalidated') || errMsg.includes('Context invalidated')) {
+        if (this.mutationObserver) {
+          this.mutationObserver.disconnect();
+        }
+        return;
+      }
       console.error('[InsightVault] Error checking pending scroll:', e);
     }
   }
