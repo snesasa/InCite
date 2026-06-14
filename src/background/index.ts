@@ -4,6 +4,7 @@ import {
   getCollections,
   createCollection,
   updateUnsavedConversationId,
+  healUnsavedInsightsByTitle,
 } from '../lib/db';
 import type { Insight } from '../types/insight';
 
@@ -45,6 +46,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   // Open original context from side panel
   if (message?.type === 'INSIGHTVAULT_OPEN_CONTEXT') {
     (async () => {
+      if (!message.conversationId || message.conversationId === 'unsaved' || message.conversationId === 'init') {
+        sendResponse({ error: 'Cannot navigate to an unsaved conversation' });
+        return;
+      }
+
       const tabs = await chrome.tabs.query({
         url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
       });
@@ -107,6 +113,30 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }).catch(() => {});
       } catch (error) {
         console.error('[InsightVault] Failed to update unsaved insights:', error);
+        sendResponse({
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    })();
+    return true;
+  }
+
+  // Self-heal unsaved insights by title
+  if (message?.type === 'INSIGHTVAULT_HEAL_UNSAVED_INSIGHTS') {
+    (async () => {
+      try {
+        const { conversationId, conversationTitle } = message;
+        const healedCount = await healUnsavedInsightsByTitle(conversationId, conversationTitle);
+        sendResponse({ ok: true, healedCount });
+        
+        if (healedCount > 0) {
+          console.log(`[InsightVault] Self-healed ${healedCount} unsaved insights for conversation: ${conversationTitle}`);
+          chrome.runtime.sendMessage({
+            type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD'
+          }).catch(() => {});
+        }
+      } catch (error) {
+        console.error('[InsightVault] Failed to self-heal insights:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });

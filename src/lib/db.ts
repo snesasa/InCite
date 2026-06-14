@@ -123,6 +123,27 @@ export async function updateUnsavedConversationId(
   }
 }
 
+export async function healUnsavedInsightsByTitle(
+  newConversationId: string,
+  conversationTitle: string
+): Promise<number> {
+  const unsaved = await db.insights
+    .where('conversationId')
+    .equals('unsaved')
+    .toArray();
+    
+  let count = 0;
+  for (const insight of unsaved) {
+    if (insight.id && insight.conversationTitle === conversationTitle) {
+      await db.insights.update(insight.id, {
+        conversationId: newConversationId
+      });
+      count++;
+    }
+  }
+  return count;
+}
+
 // Collection Actions
 export async function getCollections(): Promise<Collection[]> {
   const list = await db.collections.toArray();

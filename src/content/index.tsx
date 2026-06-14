@@ -484,6 +484,19 @@ class SelectionMenu {
       return;
     }
 
+    const convoTitle = getConversationTitle();
+
+    // Trigger self-healing check for old unsaved insights belonging to this chat title
+    if (isContextValid()) {
+      chrome.runtime.sendMessage({
+        type: 'INSIGHTVAULT_HEAL_UNSAVED_INSIGHTS',
+        conversationId: convoId,
+        conversationTitle: convoTitle
+      }, () => {
+        if (chrome.runtime.lastError) { /* ignore */ }
+      });
+    }
+
     // Check if we transitioned from 'unsaved' to a real conversation UUID
     if (this.conversationId === 'unsaved' && this.unsavedInsightIdsSavedThisSession.length > 0) {
       const idsToUpdate = [...this.unsavedInsightIdsSavedThisSession];
