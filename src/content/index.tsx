@@ -978,9 +978,25 @@ class SelectionMenu {
       this.lastGlowedSpans.forEach(span => span.classList.remove('insightvault-glow-active'));
     }
 
-    const messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+    let messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
     if (!messageEl) {
-      console.warn('[InsightVault] Could not find message element:', messageId);
+      console.log('[InsightVault] Message element not found in DOM (possibly virtualized). Scrolling up to load older messages...');
+      const container = document.querySelector('main div.overflow-y-auto') || 
+                        document.querySelector('div[class*="react-scroll-to-bottom"]') ||
+                        document.documentElement;
+                        
+      let retries = 15;
+      while (retries > 0 && !messageEl) {
+        container.scrollTop = 0; // Scroll to top to trigger loading older messages
+        await new Promise(r => setTimeout(r, 200));
+        messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+        retries--;
+        console.log(`[InsightVault] Retrying scroll-up search for message. Retries left: ${retries}`);
+      }
+    }
+
+    if (!messageEl) {
+      console.warn('[InsightVault] Could not find message element after scrolling:', messageId);
       this.isGlowing = false;
       return;
     }

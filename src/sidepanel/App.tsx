@@ -121,13 +121,20 @@ export default function App() {
     // 1. Global Search Mode
     if (globalQuery.trim() !== '') {
       const q = globalQuery.toLowerCase().trim();
-      return insights.filter((i) => {
+      const filtered = insights.filter((i) => {
         const titleMatch = i.title.toLowerCase().includes(q);
         const textMatch = i.highlightText.toLowerCase().includes(q);
         const convoMatch = i.conversationTitle.toLowerCase().includes(q);
         const coll = collections.find(c => c.id === i.collectionId);
         const collMatch = coll ? coll.name.toLowerCase().includes(q) : false;
         return titleMatch || textMatch || convoMatch || collMatch;
+      });
+
+      // Sort: pinned first, then by date descending
+      return [...filtered].sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
     }
 
@@ -151,7 +158,14 @@ export default function App() {
       filtered = insights;
     }
 
-    return filtered;
+    // Sort: pinned first (unless already viewing 'pinned' where all are pinned), then by date descending
+    return [...filtered].sort((a, b) => {
+      if (activeView.type !== 'pinned') {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
   }, [insights, activeView, collections, globalQuery, localQuery]);
 
   // CRUD Collection Handlers
