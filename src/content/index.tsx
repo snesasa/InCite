@@ -503,6 +503,7 @@ class SelectionMenu {
   private mutationObserver: MutationObserver | null = null;
   private lastUrl = '';
   private unsavedInsightIdsSavedThisSession: string[] = [];
+  private lastLoadTimestamp = Date.now();
 
   private selectionListenerRef = () => this.handleSelectionChange();
   private clickOutsideListenerRef = (e: MouseEvent) => {
@@ -520,6 +521,7 @@ class SelectionMenu {
     this.setupSelectionListener();
     this.setupMessageListener();
     this.setupStorageListener();
+    this.setupVisibilityListener();
     this.setupMutationObserver();
     this.setupClickOutsideListener();
     this.loadConversationState();
@@ -579,6 +581,7 @@ class SelectionMenu {
   }
 
   private async loadConversationState() {
+    this.lastLoadTimestamp = Date.now();
     const convoId = getConversationId();
     if (!convoId || convoId === 'unsaved') {
       this.bookmarkedInsights = [];
@@ -713,11 +716,17 @@ class SelectionMenu {
           await new Promise<void>((resolve) => {
             chrome.storage.local.remove([key], () => resolve());
           });
-          // Perform the scroll and glow
-          this.scrollToAndGlowSelection(pending);
+
+          // Wait for event listeners to settle if page was recently loaded/routed
+          const timeSinceLoad = Date.now() - this.lastLoadTimestamp;
+          const delay = timeSinceLoad < 3000 ? 1200 : 0;
+
+          setTimeout(() => {
+            this.scrollToAndGlowSelection(pending);
+          }, delay);
         } else {
-          // If the pending scroll is too old (e.g. older than 15 seconds), discard it to avoid stale scrolls
-          if (Date.now() - pending.timestamp > 15000) {
+          // If the pending scroll is too old (e.g. older than 25 seconds), discard it to avoid stale scrolls
+          if (Date.now() - pending.timestamp > 25000) {
             await new Promise<void>((resolve) => {
               chrome.storage.local.remove([key], () => resolve());
             });
@@ -1160,6 +1169,24 @@ class SelectionMenu {
       });
     } catch (e) {
       console.warn('[InsightVault] Failed to setup storage listener:', e);
+    }
+  }
+
+  private setupVisibilityListener() {
+    if (!isContextValid()) return;
+    try {
+      document.addEventListener('visibilitychange', () => {
+        if (!isContextValid()) return;
+        if (document.visibilityState === 'visible') {
+          this.checkAndProcessPendingScroll();
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (!isContextValid()) return;
+        this.checkAndProcessPendingScroll();
+      });
+    } catch (e) {
+      console.warn('[InsightVault] Failed to setup visibility listener:', e);
     }
   }
 
