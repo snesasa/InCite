@@ -94,6 +94,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           endOffset: message.endOffset,
           pageUrl: message.pageUrl,
           conversationId: message.conversationId,
+          contextBefore: message.contextBefore,
+          contextAfter: message.contextAfter,
+          previousParagraph: message.previousParagraph,
+          nextParagraph: message.nextParagraph,
           timestamp: Date.now()
         }
       });
@@ -113,7 +117,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           startOffset: message.startOffset,
           endOffset: message.endOffset,
           pageUrl: message.pageUrl,
-          conversationId: message.conversationId
+          conversationId: message.conversationId,
+          contextBefore: message.contextBefore,
+          contextAfter: message.contextAfter,
+          previousParagraph: message.previousParagraph,
+          nextParagraph: message.nextParagraph
         });
         sendResponse({ ok: true });
       } else {

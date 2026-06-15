@@ -66,3 +66,75 @@ html, body, #root {
   animation: fadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Responsive Collection Header Actions */
+.direct-export-btn {
+  display: inline-flex;
+}
+.direct-rename-btn {
+  display: inline-flex;
+}
+.direct-delete-btn {
+  display: inline-flex;
+}
+.header-overflow-trigger {
+  display: inline-flex;
+}
+.header-overflow-trigger-single {
+  display: inline-flex;
+}
+.dropdown-export-item {
+  display: flex;
+}
+.dropdown-rename-item {
+  display: flex;
+}
+.dropdown-delete-item {
+  display: flex;
+}
+
+/* Wide Layout (min-width: 560px) */
+@media (min-width: 560px) {
+  .header-overflow-trigger {
+    display: none !important;
+  }
+  .header-overflow-trigger-single {
+    display: none !important;
+  }
+  .dropdown-rename-item {
+    display: none !important;
+  }
+  .dropdown-delete-item {
+    display: none !important;
+  }
+  .dropdown-export-item {
+    display: none !important;
+  }
+}
+
+/* Medium Layout (min-width: 400px and max-width: 559px) */
+@media (min-width: 400px) and (max-width: 559px) {
+  .direct-rename-btn {
+    display: none !important;
+  }
+  .direct-delete-btn {
+    display: none !important;
+  }
+  .dropdown-export-item {
+    display: none !important;
+  }
+}
+
+/* Small Layout (max-width: 399px) */
+@media (max-width: 399px) {
+  .direct-export-btn {
+    display: none !important;
+  }
+  .direct-rename-btn {
+    display: none !important;
+  }
+  .direct-delete-btn {
+    display: none !important;
+  }
+}
+
+

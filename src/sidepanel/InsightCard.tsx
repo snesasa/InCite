@@ -55,6 +55,8 @@ interface InsightCardProps {
   onDelete: (id: string) => void;
   onTogglePin: (id: string, pinned: boolean) => void;
   onMoveCollection: (id: string, collectionId: string) => void;
+  onEdit: (insight: Insight) => void;
+  onExportNotes: (insight: Insight) => void;
 }
 
 export default function InsightCard({
@@ -65,6 +67,8 @@ export default function InsightCard({
   onDelete,
   onTogglePin,
   onMoveCollection,
+  onEdit,
+  onExportNotes,
 }: InsightCardProps) {
   const currentCollection = collections.find(c => c.id === insight.collectionId);
   const collectionName = currentCollection ? currentCollection.name : 'My Insights';
@@ -76,7 +80,18 @@ export default function InsightCard({
         <span className="text-[10px] tracking-wider uppercase font-semibold text-teal-600 bg-teal-50 px-2.5 py-1 rounded-md">
           {collectionName}
         </span>
-        <RelativeTimestamp timestamp={insight.createdAt} />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onExportNotes(insight)}
+            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            title="Export Study Notes"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </button>
+          <RelativeTimestamp timestamp={insight.createdAt} />
+        </div>
       </div>
 
       {/* Visually Dominant Name (Title) */}
@@ -85,6 +100,14 @@ export default function InsightCard({
           {insight.title}
         </h4>
       </div>
+
+      {/* User Notes (Optional) - placed ABOVE Highlighted Text */}
+      {insight.notes && (
+        <div className="text-xs text-slate-700 bg-amber-50/60 border border-amber-100/70 rounded-lg p-3 leading-relaxed relative">
+          <div className="font-semibold text-amber-800 text-[10px] uppercase tracking-wider mb-1">My Notes</div>
+          <p className="whitespace-pre-wrap">{insight.notes}</p>
+        </div>
+      )}
 
       {/* Highlighted text quote */}
       <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic">
@@ -125,14 +148,14 @@ export default function InsightCard({
                 disabled
                 title="Saved in an unsaved chat. Open that chat in ChatGPT to automatically link it."
               >
-                📍 Take Me There
+                Take Me There
               </button>
             ) : (
               <button
                 onClick={() => onOpenContext(insight)}
                 className="flex-1 text-xs px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-sm transition-colors text-center"
               >
-                📍 Take Me There
+                Take Me There
               </button>
             )}
             
@@ -140,7 +163,7 @@ export default function InsightCard({
               onClick={() => onViewContext(insight)}
               className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition-colors text-center"
             >
-              📖 View Context
+              View Context
             </button>
           </div>
 
@@ -155,7 +178,15 @@ export default function InsightCard({
                   : 'border-slate-300 text-slate-600 hover:bg-slate-50'
               }`}
             >
-              {insight.pinned ? '⭐ Pinned' : '⭐ Pin'}
+              {insight.pinned ? 'Pinned' : 'Pin'}
+            </button>
+
+            {/* Edit Action */}
+            <button
+              onClick={() => onEdit(insight)}
+              className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold transition-colors text-center"
+            >
+              Edit
             </button>
 
             {/* Delete Action */}
@@ -164,7 +195,7 @@ export default function InsightCard({
               className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors font-medium text-center"
               aria-label="Delete insight"
             >
-              🗑️ Delete
+              Delete
             </button>
           </div>
         </div>

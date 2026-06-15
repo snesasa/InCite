@@ -477,7 +477,9 @@ function resolveHighlightRange(
   startOffset?: number,
   endOffset?: number,
   contextBefore?: string,
-  contextAfter?: string
+  contextAfter?: string,
+  previousParagraph?: string,
+  nextParagraph?: string
 ): Range | null {
   let range: Range | null = null;
   if (domPath && startOffset !== undefined && endOffset !== undefined) {
@@ -490,8 +492,10 @@ function resolveHighlightRange(
   range = findTextRange(root, text);
   if (range) return range;
 
-  if (contextBefore || contextAfter) {
-    range = findTextRangeWithContext(root, text, contextBefore, contextAfter);
+  const beforeContext = contextBefore || previousParagraph;
+  const afterContext = contextAfter || nextParagraph;
+  if (beforeContext || afterContext) {
+    range = findTextRangeWithContext(root, text, beforeContext, afterContext);
     if (range) return range;
   }
 
@@ -1117,7 +1121,9 @@ class SelectionMenu {
               insight.startOffset,
               insight.endOffset,
               insight.contextBefore,
-              insight.contextAfter
+              insight.contextAfter,
+              insight.previousParagraph,
+              insight.nextParagraph
             );
             if (range) {
               shouldHeal = true;
@@ -1314,6 +1320,8 @@ class SelectionMenu {
         messageId: i.messageId,
         contextBefore: i.contextBefore,
         contextAfter: i.contextAfter,
+        previousParagraph: i.previousParagraph,
+        nextParagraph: i.nextParagraph,
       })),
       ...this.localHighlights
     ];
@@ -1344,7 +1352,9 @@ class SelectionMenu {
         h.startOffset,
         h.endOffset,
         h.contextBefore,
-        h.contextAfter
+        h.contextAfter,
+        h.previousParagraph,
+        h.nextParagraph
       );
 
       if (range) {
@@ -1548,6 +1558,11 @@ class SelectionMenu {
                 <button type="button" id="insightvault-add-collection-btn" class="insightvault-btn-sm">+ Create</button>
               </div>
             </div>
+
+            <div class="insightvault-field">
+              <label for="insightvault-notes-input">Notes (Optional)</label>
+              <textarea id="insightvault-notes-input" class="insightvault-textarea-input" placeholder="Thoughts, reminders, explanations, exam tips, action items, or personal understanding..." rows="4"></textarea>
+            </div>
           </div>
           <div class="insightvault-modal-footer">
             <button type="button" id="insightvault-cancel-btn" class="insightvault-btn-secondary">Cancel</button>
@@ -1603,11 +1618,14 @@ class SelectionMenu {
         const selectedCollectionInput = modalOverlay!.querySelector('input[name="insightvault-collection-select"]:checked') as HTMLInputElement;
         const collectionId = selectedCollectionInput ? selectedCollectionInput.value : 'my-insights';
 
+        const notesInput = document.getElementById('insightvault-notes-input') as HTMLTextAreaElement;
+        const notes = notesInput ? notesInput.value.trim() : '';
+
         try {
           saveBtn.disabled = true;
           saveBtn.innerText = 'Saving...';
 
-          await this.executeSave(title, collectionId, true, true);
+          await this.executeSave(title, collectionId, true, true, notes);
 
           modalOverlay!.style.display = 'none';
           window.getSelection()?.removeAllRanges();
@@ -1625,7 +1643,7 @@ class SelectionMenu {
     });
   }
 
-  private async executeSave(title: string, collectionId: string, doHighlight: boolean, doBookmark: boolean) {
+  private async executeSave(title: string, collectionId: string, doHighlight: boolean, doBookmark: boolean, notes = '') {
     if (!this.selectedText || !this.currentRange || this.isLoading) return;
 
     if (!isContextValid()) {
@@ -1711,6 +1729,7 @@ class SelectionMenu {
         const newInsight: Insight = {
           title,
           highlightText: this.selectedText,
+          notes,
           contextSnippet: getContextSnippet(messageEl, this.selectedText),
           collectionId,
           conversationId: this.conversationId,
@@ -1836,7 +1855,9 @@ class SelectionMenu {
           startOffset,
           endOffset,
           message.contextBefore,
-          message.contextAfter
+          message.contextAfter,
+          message.previousParagraph,
+          message.nextParagraph
         );
       }
     }
@@ -1850,7 +1871,9 @@ class SelectionMenu {
         startOffset,
         endOffset,
         message.contextBefore,
-        message.contextAfter
+        message.contextAfter,
+        message.previousParagraph,
+        message.nextParagraph
       );
       if (resolvedRange) {
         messageEl = getMessageElementFromNode(resolvedRange.commonAncestorContainer);
@@ -1880,7 +1903,9 @@ class SelectionMenu {
               startOffset,
               endOffset,
               message.contextBefore,
-              message.contextAfter
+              message.contextAfter,
+              message.previousParagraph,
+              message.nextParagraph
             );
           }
         }
@@ -1894,7 +1919,9 @@ class SelectionMenu {
             startOffset,
             endOffset,
             message.contextBefore,
-            message.contextAfter
+            message.contextAfter,
+            message.previousParagraph,
+            message.nextParagraph
           );
           if (resolvedRange) {
             messageEl = getMessageElementFromNode(resolvedRange.commonAncestorContainer);
@@ -1999,7 +2026,9 @@ class SelectionMenu {
           startOffset,
           endOffset,
           message.contextBefore,
-          message.contextAfter
+          message.contextAfter,
+          message.previousParagraph,
+          message.nextParagraph
         );
       }
 

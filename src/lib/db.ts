@@ -320,6 +320,7 @@ export async function importVault(json: string): Promise<number> {
       id: insight.id,
       title: insight.title.trim() || 'Untitled Insight',
       highlightText: insight.highlightText,
+      notes: typeof insight.notes === 'string' ? insight.notes : '',
       contextSnippet: typeof insight.contextSnippet === 'string' ? insight.contextSnippet : '',
       collectionId: hasCollection ? insight.collectionId : 'my-insights',
       conversationId: insight.conversationId,
