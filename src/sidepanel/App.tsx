@@ -109,18 +109,18 @@ export default function App() {
     })();
   }, []);
 
-  // Listen to new insights added from content script
+  // Listen to new insights or changes via chrome storage for real-time process sync
   useEffect(() => {
-    const listener = (message: any) => {
-      if (message?.type === 'INSIGHTVAULT_INSIGHT_SAVED') {
-        console.log('[InsightVault Sidepanel] Refreshing insights:', message.insightId);
+    const handleStorageChange = (changes: any, areaName: string) => {
+      if (areaName === 'local' && changes['insightvault_db_write_time']) {
+        console.log('[InsightVault Sidepanel] Real-time DB update detected, refreshing...');
         refresh();
       }
     };
 
-    chrome.runtime.onMessage.addListener(listener);
+    chrome.storage.onChanged.addListener(handleStorageChange);
     return () => {
-      chrome.runtime.onMessage.removeListener(listener);
+      chrome.storage.onChanged.removeListener(handleStorageChange);
     };
   }, []);
 
@@ -139,6 +139,11 @@ export default function App() {
     });
     return counts;
   }, [collections, insights]);
+
+  // Compute pinned insights count
+  const pinnedCount = useMemo(() => {
+    return insights.filter((i) => i.pinned).length;
+  }, [insights]);
 
   // Compute active collection metadata
   const activeCollection = useMemo(() => {
@@ -217,8 +222,10 @@ export default function App() {
       setActiveView({ type: 'collection', id: newColl.id });
       setGlobalQuery('');
       setLocalQuery('');
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setInputError(true);
+      showToast(err.message || 'Failed to create collection');
     }
   }
 
@@ -230,8 +237,9 @@ export default function App() {
       await renameCollection(activeCollection.id, editedName.trim());
       setIsEditingCollectionName(false);
       await refresh();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      showToast(err.message || 'Failed to rename collection');
     }
   }
 
@@ -492,14 +500,23 @@ export default function App() {
                 setGlobalQuery('');
                 setLocalQuery('');
               }}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 activeView.type === 'pinned' && globalQuery.trim() === ''
                   ? 'bg-amber-50 text-amber-700 font-semibold'
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <PinIcon active={activeView.type === 'pinned' && globalQuery.trim() === ''} />
-              <span>Pinned Insights</span>
+              <div className="flex items-center gap-2.5 truncate">
+                <PinIcon active={activeView.type === 'pinned' && globalQuery.trim() === ''} />
+                <span>Pinned Insights</span>
+              </div>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                activeView.type === 'pinned' && globalQuery.trim() === ''
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-slate-100 text-slate-500'
+              }`}>
+                {pinnedCount}
+              </span>
             </button>
             <button
               onClick={() => {
@@ -507,14 +524,23 @@ export default function App() {
                 setGlobalQuery('');
                 setLocalQuery('');
               }}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 activeView.type === 'recent' && globalQuery.trim() === ''
                   ? 'bg-slate-100 text-slate-900 font-semibold'
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <RecentIcon />
-              <span>Recent Insights</span>
+              <div className="flex items-center gap-2.5 truncate">
+                <RecentIcon />
+                <span>Recent Insights</span>
+              </div>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                activeView.type === 'recent' && globalQuery.trim() === ''
+                  ? 'bg-slate-200 text-slate-800'
+                  : 'bg-slate-100 text-slate-500'
+              }`}>
+                {insights.length}
+              </span>
             </button>
           </div>
         </div>

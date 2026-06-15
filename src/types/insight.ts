@@ -20,6 +20,8 @@ export interface Insight {
   startOffset?: number;
   endOffset?: number;
   pageUrl?: string;
+  contextBefore?: string;
+  contextAfter?: string;
 }
 
 export type SaveMode = 'highlight' | 'bookmark' | 'both';

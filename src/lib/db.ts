@@ -67,12 +67,23 @@ async function migrateFromV1() {
 
 migrateFromV1().catch(() => {});
 
+function notifyChange() {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ 'insightvault_db_write_time': Date.now() });
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
 // Insight Actions
 export async function addInsight(insight: Insight): Promise<string> {
   if (!insight.id) {
     insight.id = `ins_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   }
   await db.insights.add(insight);
+  notifyChange();
   return insight.id;
 }
 
@@ -101,6 +112,7 @@ export async function getInsightsByConversation(
 
 export async function deleteInsight(id: string): Promise<void> {
   await db.insights.delete(id);
+  notifyChange();
 }
 
 export async function updateInsight(
@@ -108,6 +120,7 @@ export async function updateInsight(
   changes: Partial<Insight>
 ): Promise<void> {
   await db.insights.update(id, changes);
+  notifyChange();
 }
 
 export async function updateUnsavedConversationId(
@@ -121,6 +134,7 @@ export async function updateUnsavedConversationId(
       conversationTitle: newConversationTitle
     });
   }
+  notifyChange();
 }
 
 export async function healUnsavedInsightsByTitle(
@@ -134,12 +148,43 @@ export async function healUnsavedInsightsByTitle(
     
   let count = 0;
   for (const insight of unsaved) {
-    if (insight.id && insight.conversationTitle === conversationTitle) {
+    if (!insight.id) continue;
+
+    let shouldHeal = false;
+
+    // 1. Match by URL (if pageUrl has the convo ID)
+    if (insight.pageUrl && newConversationId && newConversationId !== 'unsaved') {
+      if (insight.pageUrl.includes(`/c/${newConversationId}`) || insight.pageUrl.includes(newConversationId)) {
+        shouldHeal = true;
+      }
+    }
+
+    // 2. Match by Title (case-insensitive, ignoring generic titles)
+    if (!shouldHeal && insight.conversationTitle && conversationTitle) {
+      const t1 = insight.conversationTitle.trim().toLowerCase();
+      const t2 = conversationTitle.trim().toLowerCase();
+      const isGeneric = (t: string) => 
+        t === '' || 
+        t === 'chatgpt' || 
+        t === 'new chat' || 
+        t === 'untitled conversation' || 
+        t === 'unsaved';
+        
+      if (!isGeneric(t1) && !isGeneric(t2) && t1 === t2) {
+        shouldHeal = true;
+      }
+    }
+
+    if (shouldHeal) {
       await db.insights.update(insight.id, {
-        conversationId: newConversationId
+        conversationId: newConversationId,
+        conversationTitle: conversationTitle || insight.conversationTitle
       });
       count++;
     }
+  }
+  if (count > 0) {
+    notifyChange();
   }
   return count;
 }
@@ -160,17 +205,30 @@ export async function getCollections(): Promise<Collection[]> {
 }
 
 export async function createCollection(name: string): Promise<Collection> {
+  const existing = await db.collections.toArray();
+  const lowerName = name.trim().toLowerCase();
+  if (existing.some(c => c.name.trim().toLowerCase() === lowerName)) {
+    throw new Error(`Collection name "${name.trim()}" already exists`);
+  }
+
   const newColl: Collection = {
     id: `coll_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-    name,
+    name: name.trim(),
     createdAt: new Date().toISOString()
   };
   await db.collections.add(newColl);
+  notifyChange();
   return newColl;
 }
 
 export async function renameCollection(id: string, name: string): Promise<void> {
-  await db.collections.update(id, { name });
+  const existing = await db.collections.toArray();
+  const lowerName = name.trim().toLowerCase();
+  if (existing.some(c => c.id !== id && c.name.trim().toLowerCase() === lowerName)) {
+    throw new Error(`Collection name "${name.trim()}" already exists`);
+  }
+  await db.collections.update(id, { name: name.trim() });
+  notifyChange();
 }
 
 export async function deleteCollection(id: string): Promise<void> {
@@ -185,6 +243,7 @@ export async function deleteCollection(id: string): Promise<void> {
   }
 
   await db.collections.delete(id);
+  notifyChange();
 }
 
 // Export / Import Actions
@@ -274,7 +333,9 @@ export async function importVault(json: string): Promise<number> {
       domPath: insight.domPath,
       startOffset: insight.startOffset,
       endOffset: insight.endOffset,
-      pageUrl: insight.pageUrl
+      pageUrl: insight.pageUrl,
+      contextBefore: typeof insight.contextBefore === 'string' ? insight.contextBefore : '',
+      contextAfter: typeof insight.contextAfter === 'string' ? insight.contextAfter : ''
     };
 
     if (cleanInsight.id) {
@@ -288,6 +349,9 @@ export async function importVault(json: string): Promise<number> {
 
     await db.insights.add(cleanInsight);
     count++;
+  }
+  if (count > 0) {
+    notifyChange();
   }
   return count;
 }

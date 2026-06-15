@@ -6,6 +6,7 @@ import {
   updateUnsavedConversationId,
   healUnsavedInsightsByTitle,
   updateInsight,
+  db,
 } from '../lib/db';
 import type { Insight } from '../types/insight';
 
@@ -189,6 +190,47 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
+      }
+    })();
+    return true;
+  }
+
+  // Get all unsaved insights
+  if (message?.type === 'INSIGHTVAULT_GET_UNSAVED_INSIGHTS') {
+    (async () => {
+      try {
+        const insights = await db.insights.where('conversationId').equals('unsaved').toArray();
+        sendResponse({ ok: true, insights });
+      } catch (error) {
+        console.error('[InsightVault] Failed to fetch unsaved insights:', error);
+        sendResponse({ error: error instanceof Error ? error.message : 'Unknown error' });
+      }
+    })();
+    return true;
+  }
+
+  // Heal single insight
+  if (message?.type === 'INSIGHTVAULT_HEAL_SINGLE_INSIGHT') {
+    (async () => {
+      try {
+        const { insightId, newConversationId, conversationTitle } = message;
+        await updateInsight(insightId, {
+          conversationId: newConversationId,
+          conversationTitle: conversationTitle
+        });
+        sendResponse({ ok: true });
+        
+        // Notify other components/tabs to reload highlights
+        chrome.tabs.query({ url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
+          tabs.forEach((tab) => {
+            if (tab.id) {
+              chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+            }
+          });
+        });
+      } catch (error) {
+        console.error('[InsightVault] Failed to heal single insight:', error);
+        sendResponse({ error: error instanceof Error ? error.message : 'Unknown error' });
       }
     })();
     return true;

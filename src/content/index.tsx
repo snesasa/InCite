@@ -86,6 +86,8 @@ interface LocalHighlight {
   startOffset: number;
   endOffset: number;
   messageId: string;
+  contextBefore?: string;
+  contextAfter?: string;
 }
 
 async function getLocalHighlights(conversationId: string): Promise<LocalHighlight[]> {
@@ -311,6 +313,254 @@ function createRangeFromOffsets(
   return null;
 }
 
+// Helper to extract a sub-range from a parent Range based on text content offsets
+function extractSubRange(parentRange: Range, charStart: number, charLen: number): Range | null {
+  const textNodes: Text[] = [];
+  const startNode = parentRange.startContainer;
+  const endNode = parentRange.endContainer;
+
+  // Walk text nodes within the parent range
+  function collectTextNodes(node: Node, state: { started: boolean; finished: boolean }) {
+    if (state.finished) return;
+    if (node === startNode) {
+      state.started = true;
+    }
+    if (state.started && node.nodeType === Node.TEXT_NODE) {
+      textNodes.push(node as Text);
+    }
+    if (node === endNode) {
+      state.finished = true;
+      return;
+    }
+    for (let i = 0; i < node.childNodes.length; i++) {
+      collectTextNodes(node.childNodes[i], state);
+    }
+  }
+
+  const state = { started: false, finished: false };
+  collectTextNodes(parentRange.commonAncestorContainer, state);
+
+  // Calculate character offsets for each text node in this range
+  const nodeSegments: { node: Text; start: number; end: number }[] = [];
+  let currentOffset = 0;
+  for (const node of textNodes) {
+    let startIdx = 0;
+    let endIdx = node.length;
+    if (node === startNode) {
+      startIdx = parentRange.startOffset;
+    }
+    if (node === endNode) {
+      endIdx = parentRange.endOffset;
+    }
+    const len = endIdx - startIdx;
+    nodeSegments.push({
+      node,
+      start: currentOffset,
+      end: currentOffset + len
+    });
+    currentOffset += len;
+  }
+
+  // Find start and end nodes for our sub-range
+  let resolvedStartNode: Text | null = null;
+  let resolvedStartOffset = 0;
+  let resolvedEndNode: Text | null = null;
+  let resolvedEndOffset = 0;
+
+  const targetStart = charStart;
+  const targetEnd = charStart + charLen;
+
+  for (let i = 0; i < nodeSegments.length; i++) {
+    const seg = nodeSegments[i];
+    let segStartInNode = 0;
+    if (seg.node === startNode) {
+      segStartInNode = parentRange.startOffset;
+    }
+
+    if (targetStart >= seg.start && targetStart <= seg.end) {
+      resolvedStartNode = seg.node;
+      resolvedStartOffset = segStartInNode + (targetStart - seg.start);
+    }
+    if (targetEnd >= seg.start && targetEnd <= seg.end) {
+      resolvedEndNode = seg.node;
+      resolvedEndOffset = segStartInNode + (targetEnd - seg.start);
+      break;
+    }
+  }
+
+  if (resolvedStartNode && resolvedEndNode) {
+    const range = document.createRange();
+    range.setStart(resolvedStartNode, resolvedStartOffset);
+    range.setEnd(resolvedEndNode, resolvedEndOffset);
+    return range;
+  }
+
+  return null;
+}
+
+// Fallback to find text range using context before and after
+function findTextRangeWithContext(
+  root: HTMLElement,
+  searchText: string,
+  contextBefore?: string,
+  contextAfter?: string
+): Range | null {
+  // First try direct exact match
+  let range = findTextRange(root, searchText);
+  if (range) return range;
+
+  if (!contextBefore && !contextAfter) return null;
+
+  // Take the last 30 characters of contextBefore, and first 30 of contextAfter
+  const beforeLen = contextBefore ? Math.min(contextBefore.length, 30) : 0;
+  const afterLen = contextAfter ? Math.min(contextAfter.length, 30) : 0;
+
+  const beforeSnippet = beforeLen > 0 ? contextBefore!.substring(contextBefore!.length - beforeLen) : '';
+  const afterSnippet = afterLen > 0 ? contextAfter!.substring(0, afterLen) : '';
+
+  // Try matching: beforeSnippet + searchText + afterSnippet
+  if (beforeSnippet || afterSnippet) {
+    const combinedQuery = beforeSnippet + searchText + afterSnippet;
+    const combinedRange = findTextRange(root, combinedQuery);
+    if (combinedRange) {
+      const rangeText = combinedRange.toString();
+      const cleanRangeText = rangeText.toLowerCase().replace(/\s+/g, ' ');
+      const cleanSearchText = searchText.toLowerCase().replace(/\s+/g, ' ');
+      const matchIdx = cleanRangeText.indexOf(cleanSearchText);
+      if (matchIdx !== -1) {
+        return extractSubRange(combinedRange, matchIdx, searchText.length);
+      }
+    }
+  }
+
+  // Try matching just beforeSnippet + searchText
+  if (beforeSnippet) {
+    const combinedQuery = beforeSnippet + searchText;
+    const combinedRange = findTextRange(root, combinedQuery);
+    if (combinedRange) {
+      const rangeText = combinedRange.toString();
+      const cleanRangeText = rangeText.toLowerCase().replace(/\s+/g, ' ');
+      const cleanSearchText = searchText.toLowerCase().replace(/\s+/g, ' ');
+      const matchIdx = cleanRangeText.indexOf(cleanSearchText);
+      if (matchIdx !== -1) {
+        return extractSubRange(combinedRange, matchIdx, searchText.length);
+      }
+    }
+  }
+
+  // Try matching just searchText + afterSnippet
+  if (afterSnippet) {
+    const combinedQuery = searchText + afterSnippet;
+    const combinedRange = findTextRange(root, combinedQuery);
+    if (combinedRange) {
+      const rangeText = combinedRange.toString();
+      const cleanRangeText = rangeText.toLowerCase().replace(/\s+/g, ' ');
+      const cleanSearchText = searchText.toLowerCase().replace(/\s+/g, ' ');
+      const matchIdx = cleanRangeText.indexOf(cleanSearchText);
+      if (matchIdx !== -1) {
+        return extractSubRange(combinedRange, matchIdx, searchText.length);
+      }
+    }
+  }
+
+  return null;
+}
+
+// Single centralized helper to resolve highlight ranges
+function resolveHighlightRange(
+  root: HTMLElement,
+  text: string,
+  domPath?: string,
+  startOffset?: number,
+  endOffset?: number,
+  contextBefore?: string,
+  contextAfter?: string
+): Range | null {
+  let range: Range | null = null;
+  if (domPath && startOffset !== undefined && endOffset !== undefined) {
+    range = deserializeRange(root, domPath, startOffset, endOffset);
+  }
+  if (range && range.toString().trim() === text.trim()) {
+    return range;
+  }
+  
+  range = findTextRange(root, text);
+  if (range) return range;
+
+  if (contextBefore || contextAfter) {
+    range = findTextRangeWithContext(root, text, contextBefore, contextAfter);
+    if (range) return range;
+  }
+
+  return null;
+}
+
+// Helper to pull up surrounding context
+function getSurroundingContext(range: Range, root: HTMLElement, contextLength = 100): { before: string; after: string } {
+  try {
+    const textNodes: Text[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      textNodes.push(node as Text);
+    }
+
+    const startNode = range.startContainer as Text;
+    const startOff = range.startOffset;
+    const endNode = range.endContainer as Text;
+    const endOff = range.endOffset;
+
+    let beforeText = '';
+    let afterText = '';
+
+    const startIdx = textNodes.indexOf(startNode);
+    if (startIdx !== -1) {
+      let collected = 0;
+      const initialSegment = (startNode.nodeValue || '').substring(0, startOff);
+      beforeText = initialSegment + beforeText;
+      collected += initialSegment.length;
+
+      let idx = startIdx - 1;
+      while (idx >= 0 && collected < contextLength) {
+        const val = textNodes[idx].nodeValue || '';
+        beforeText = val + beforeText;
+        collected += val.length;
+        idx--;
+      }
+      if (beforeText.length > contextLength) {
+        beforeText = beforeText.substring(beforeText.length - contextLength);
+      }
+    }
+
+    const endIdx = textNodes.indexOf(endNode);
+    if (endIdx !== -1) {
+      let collected = 0;
+      const initialSegment = (endNode.nodeValue || '').substring(endOff);
+      afterText += initialSegment;
+      collected += initialSegment.length;
+
+      let idx = endIdx + 1;
+      while (idx < textNodes.length && collected < contextLength) {
+        const val = textNodes[idx].nodeValue || '';
+        afterText += val;
+        collected += val.length;
+        idx++;
+      }
+      if (afterText.length > contextLength) {
+        afterText = afterText.substring(0, contextLength);
+      }
+    }
+
+    return {
+      before: beforeText,
+      after: afterText
+    };
+  } catch (err) {
+    console.error('[InsightVault] Failed to get surrounding context:', err);
+    return { before: '', after: '' };
+  }
+}
+
 // Helper to highlight a DOM range using spans
 function highlightRange(range: Range, selectionId: string, isTemporaryGlow = false): HTMLSpanElement[] {
   const startContainer = range.startContainer;
@@ -455,13 +705,15 @@ function scrollContainersToTop() {
   window.dispatchEvent(new Event('scroll', { bubbles: true }));
   document.dispatchEvent(new Event('scroll', { bubbles: true }));
 
-  // Scrape and scroll any container with overflow-y auto or scroll
+  // Scrape and scroll any container with overflow-y auto, scroll, or overlay
   const scrollArea = document.querySelector('main') || document.body;
   const allElements = scrollArea.querySelectorAll('*');
   allElements.forEach(el => {
     try {
       const style = window.getComputedStyle(el);
-      if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+      const isOverflowStyle = style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflowY === 'overlay';
+      const hasOverflowHeight = el.scrollHeight > el.clientHeight && style.overflowY !== 'hidden';
+      if (isOverflowStyle || hasOverflowHeight) {
         const currentScroll = el.scrollTop;
         if (currentScroll === 0) {
           el.scrollTop = 10;
@@ -504,8 +756,10 @@ class SelectionMenu {
   private lastUrl = '';
   private unsavedInsightIdsSavedThisSession: string[] = [];
   private lastLoadTimestamp = Date.now();
+  private failedMatchesSet = new Set<string>();
+  private lastReleaseCoords: { x: number; y: number } | null = null;
 
-  private selectionListenerRef = () => this.handleSelectionChange();
+  private selectionReleaseListenerRef = (e: Event) => this.handleSelectionRelease(e);
   private clickOutsideListenerRef = (e: MouseEvent) => {
     if (!this.menuElement || this.menuElement.style.display === 'none') return;
     const target = e.target as HTMLElement;
@@ -515,6 +769,37 @@ class SelectionMenu {
     }
   };
   private mutationTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  private messageListenerRef = (message: any) => {
+    console.log('[InsightVault] Message received:', message);
+    if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
+      this.scrollToAndGlowSelection(message);
+    } else if (message?.type === 'INSIGHTVAULT_HIGHLIGHTS_RELOAD') {
+      this.loadConversationState();
+    }
+  };
+
+  private storageListenerRef = (changes: any, areaName: string) => {
+    if (!isContextValid()) return;
+    if (areaName === 'local' && changes['insightvault_pending_scroll']) {
+      const newValue = changes['insightvault_pending_scroll'].newValue;
+      if (newValue) {
+        this.checkAndProcessPendingScroll();
+      }
+    }
+  };
+
+  private visibilityChangeListenerRef = () => {
+    if (!isContextValid()) return;
+    if (document.visibilityState === 'visible') {
+      this.checkAndProcessPendingScroll();
+    }
+  };
+
+  private windowFocusListenerRef = () => {
+    if (!isContextValid()) return;
+    this.checkAndProcessPendingScroll();
+  };
 
   constructor() {
     this.lastUrl = window.location.href;
@@ -527,9 +812,46 @@ class SelectionMenu {
     this.loadConversationState();
   }
 
+  public destroy() {
+    console.log('[InsightVault] Destroying SelectionMenu instance');
+    document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
+    document.removeEventListener('keyup', this.selectionReleaseListenerRef);
+    document.removeEventListener('touchend', this.selectionReleaseListenerRef);
+    document.removeEventListener('mousedown', this.clickOutsideListenerRef);
+    document.removeEventListener('visibilitychange', this.visibilityChangeListenerRef);
+    window.removeEventListener('focus', this.windowFocusListenerRef);
+    
+    try {
+      chrome.storage.onChanged.removeListener(this.storageListenerRef);
+    } catch (e) {}
+    try {
+      chrome.runtime.onMessage.removeListener(this.messageListenerRef);
+    } catch (e) {}
+    
+    if (this.mutationObserver) {
+      this.mutationObserver.disconnect();
+    }
+    if (this.mutationTimeout) {
+      clearTimeout(this.mutationTimeout);
+    }
+    if (this.updateTimeout) {
+      clearTimeout(this.updateTimeout);
+    }
+    
+    if (this.menuElement) {
+      this.menuElement.remove();
+    }
+    const modalOverlay = document.getElementById('insightvault-modal-overlay');
+    if (modalOverlay) {
+      modalOverlay.remove();
+    }
+  }
+
   private setupSelectionListener() {
     console.log('[InsightVault] Setting up selection listener');
-    document.addEventListener('selectionchange', this.selectionListenerRef);
+    document.addEventListener('mouseup', this.selectionReleaseListenerRef);
+    document.addEventListener('keyup', this.selectionReleaseListenerRef);
+    document.addEventListener('touchend', this.selectionReleaseListenerRef);
   }
 
   private setupClickOutsideListener() {
@@ -582,6 +904,7 @@ class SelectionMenu {
 
   private async loadConversationState() {
     this.lastLoadTimestamp = Date.now();
+    this.failedMatchesSet.clear();
     const convoId = getConversationId();
     if (!convoId || convoId === 'unsaved') {
       this.bookmarkedInsights = [];
@@ -600,6 +923,52 @@ class SelectionMenu {
         conversationTitle: convoTitle
       }, () => {
         if (chrome.runtime.lastError) { /* ignore */ }
+      });
+
+      chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_GET_UNSAVED_INSIGHTS' }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok || !res.insights) return;
+        const unsavedInsights = res.insights as Insight[];
+        for (const insight of unsavedInsights) {
+          if (!insight.id) continue;
+          
+          let shouldHeal = false;
+          
+          // 1. Message ID exists in the DOM
+          if (insight.messageId && insight.messageId !== 'unknown') {
+            const el = document.querySelector(`[data-message-id="${insight.messageId}"]`);
+            if (el) {
+              shouldHeal = true;
+            }
+          }
+          
+          // 2. Fuzzy text match if the highlight text is unique and found in the DOM
+          if (!shouldHeal && insight.highlightText && insight.highlightText.length > 25) {
+            const range = resolveHighlightRange(
+              document.body,
+              insight.highlightText,
+              insight.domPath,
+              insight.startOffset,
+              insight.endOffset,
+              insight.contextBefore,
+              insight.contextAfter
+            );
+            if (range) {
+              shouldHeal = true;
+            }
+          }
+          
+          if (shouldHeal) {
+            console.log(`[InsightVault] Dynamic healing matched unsaved insight ${insight.id} to conversation ${convoId}`);
+            chrome.runtime.sendMessage({
+              type: 'INSIGHTVAULT_HEAL_SINGLE_INSIGHT',
+              insightId: insight.id,
+              newConversationId: convoId,
+              conversationTitle: convoTitle
+            }, () => {
+              if (chrome.runtime.lastError) { /* ignore */ }
+            });
+          }
+        }
       });
     }
 
@@ -776,35 +1145,64 @@ class SelectionMenu {
         startOffset: i.startOffset!,
         endOffset: i.endOffset!,
         messageId: i.messageId,
+        contextBefore: i.contextBefore,
+        contextAfter: i.contextAfter,
       })),
       ...this.localHighlights
     ];
 
     for (const h of allStored) {
+      if (this.failedMatchesSet.has(h.id)) continue;
+
       const existingSpans = document.querySelectorAll(`span.insightvault-highlight[data-selection-id="${h.id}"]`);
       if (existingSpans.length > 0) continue;
 
       const messageEl = h.messageId && h.messageId !== 'unknown'
         ? document.querySelector(`[data-message-id="${h.messageId}"]`) as HTMLElement | null
         : null;
+
+      // Skip search if the message element is virtualized out of the DOM
+      if (h.messageId && h.messageId !== 'unknown' && !messageEl) {
+        continue;
+      }
+
       const parentEl = messageEl || document.body;
 
       if (isInsideEditable(parentEl)) continue;
 
-      let range = deserializeRange(parentEl, h.domPath, h.startOffset, h.endOffset);
-      if (!range || range.toString().trim() !== h.text.trim()) {
-        range = findTextRange(parentEl, h.text);
-      }
+      const range = resolveHighlightRange(
+        parentEl,
+        h.text,
+        h.domPath,
+        h.startOffset,
+        h.endOffset,
+        h.contextBefore,
+        h.contextAfter
+      );
 
       if (range) {
         highlightRange(range, h.id);
+      } else {
+        // If the element is present but text search fails, add to failedMatchesSet (if not streaming)
+        if (messageEl) {
+          const isStreaming = messageEl.classList.contains('result-streaming') ||
+                              messageEl.querySelector('.result-streaming') !== null;
+          if (!isStreaming) {
+            this.failedMatchesSet.add(h.id);
+            console.log(`[InsightVault] Bypassing future DOM searches for highlight: ${h.id} (not found and not streaming)`);
+          }
+        } else {
+          this.failedMatchesSet.add(h.id);
+        }
       }
     }
   }
 
-  private handleSelectionChange() {
+  private handleSelectionRelease(e?: Event) {
     if (!isContextValid()) {
-      document.removeEventListener('selectionchange', this.selectionListenerRef);
+      document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
+      document.removeEventListener('keyup', this.selectionReleaseListenerRef);
+      document.removeEventListener('touchend', this.selectionReleaseListenerRef);
       document.removeEventListener('mousedown', this.clickOutsideListenerRef);
       if (this.mutationObserver) {
         this.mutationObserver.disconnect();
@@ -815,6 +1213,16 @@ class SelectionMenu {
       return;
     }
     if (this.isGlowing) return;
+
+    if (e) {
+      if (e instanceof MouseEvent) {
+        this.lastReleaseCoords = { x: e.pageX, y: e.pageY };
+      } else if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent && e.changedTouches && e.changedTouches.length > 0) {
+        this.lastReleaseCoords = { x: e.changedTouches[0].pageX, y: e.changedTouches[0].pageY };
+      }
+    } else {
+      this.lastReleaseCoords = null;
+    }
 
     const selection = window.getSelection();
     const text = selection?.toString().trim() ?? '';
@@ -878,10 +1286,20 @@ class SelectionMenu {
       return;
     }
 
-    this.position = {
-      top: Math.max(10, rect.top + window.scrollY - 60),
-      left: Math.max(10, rect.left + window.scrollX - 50),
-    };
+    if (this.lastReleaseCoords) {
+      // Position it slightly offset from the mouse/finger release coordinates
+      // Y - 45px (slightly above the mouse) and X - 45px (centered relative to button width)
+      this.position = {
+        top: Math.max(10, this.lastReleaseCoords.y - 45),
+        left: Math.max(10, this.lastReleaseCoords.x - 45),
+      };
+    } else {
+      // Fallback if keyboard selected (keyup)
+      this.position = {
+        top: Math.max(10, rect.top + window.scrollY - 60),
+        left: Math.max(10, rect.left + window.scrollX - 50),
+      };
+    }
 
     this.show();
   }
@@ -1070,6 +1488,16 @@ class SelectionMenu {
       console.error('[InsightVault] Failed to serialize range:', err);
     }
 
+    let contextBefore = '';
+    let contextAfter = '';
+    try {
+      const surrounding = getSurroundingContext(this.currentRange, parentEl);
+      contextBefore = surrounding.before;
+      contextAfter = surrounding.after;
+    } catch (err) {
+      console.error('[InsightVault] Failed to get surrounding context:', err);
+    }
+
     const selectionObj = {
       id: uniqueSelectionId,
       text: this.selectedText,
@@ -1078,7 +1506,9 @@ class SelectionMenu {
       domPath,
       startOffset,
       endOffset,
-      messageId: this.messageId
+      messageId: this.messageId,
+      contextBefore,
+      contextAfter
     };
 
     try {
@@ -1111,6 +1541,8 @@ class SelectionMenu {
           startOffset,
           endOffset,
           pageUrl,
+          contextBefore,
+          contextAfter
         };
 
         const insightId = await saveInsightViaBackground(newInsight);
@@ -1206,67 +1638,109 @@ class SelectionMenu {
 
     let messageEl: HTMLElement | null = null;
     let finalMessageId = messageId || 'unknown';
+    let resolvedRange: Range | null = null;
 
+    // 1. First, check if message is already in DOM
     if (finalMessageId && finalMessageId !== 'unknown') {
       messageEl = document.querySelector(`[data-message-id="${finalMessageId}"]`) as HTMLElement | null;
-      if (!messageEl) {
-        console.log('[InsightVault] Message element not found in DOM (possibly virtualized). Scrolling up to load older messages...');
-        let retries = 25; // 7.5 seconds total wait budget
-        while (retries > 0 && !messageEl) {
-          scrollContainersToTop();
-          await new Promise(r => setTimeout(r, 300));
-          messageEl = document.querySelector(`[data-message-id="${finalMessageId}"]`) as HTMLElement | null;
-          retries--;
-          console.log(`[InsightVault] Retrying scroll-up search for message. Retries left: ${retries}`);
-        }
+      if (messageEl) {
+        resolvedRange = resolveHighlightRange(
+          messageEl,
+          highlightText,
+          domPath,
+          startOffset,
+          endOffset,
+          message.contextBefore,
+          message.contextAfter
+        );
       }
     }
 
-    let resolvedRange: Range | null = null;
-
-    // Fallback: If messageId is unknown or still not found, search the whole page for the text
-    if (!messageEl) {
-      console.log('[InsightVault] Falling back to full page text search for:', highlightText);
-      resolvedRange = findTextRange(document.body, highlightText);
-
-      // If text not found, scroll up a few times to see if we can load it from older history
-      if (!resolvedRange) {
-        console.log('[InsightVault] Text not found. Scrolling up to load more history for text search...');
-        let retries = 15;
-        while (retries > 0 && !resolvedRange) {
-          scrollContainersToTop();
-          await new Promise(r => setTimeout(r, 300));
-          resolvedRange = findTextRange(document.body, highlightText);
-          retries--;
-        }
-      }
-
+    // 2. If message not found or range not resolved inside it, try searching the whole page immediately
+    if (!resolvedRange) {
+      resolvedRange = resolveHighlightRange(
+        document.body,
+        highlightText,
+        domPath,
+        startOffset,
+        endOffset,
+        message.contextBefore,
+        message.contextAfter
+      );
       if (resolvedRange) {
         messageEl = getMessageElementFromNode(resolvedRange.commonAncestorContainer);
         if (messageEl) {
           const realMessageId = messageEl.getAttribute('data-message-id') || 'unknown';
           finalMessageId = realMessageId;
-          console.log(`[InsightVault] Located message container dynamically. Real ID: ${realMessageId}`);
+        }
+      }
+    }
 
-          // Heal the old highlight's range and message ID coordinates in IndexedDB!
-          if (realMessageId !== 'unknown' && isContextValid() && insightId) {
-            try {
-              const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(resolvedRange, messageEl);
-              chrome.runtime.sendMessage({
-                type: 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES',
-                insightId,
-                messageId: realMessageId,
-                domPath: healedPath,
-                startOffset: healedStart,
-                endOffset: healedEnd
-              }, () => {
-                if (chrome.runtime.lastError) { /* ignore */ }
-              });
-            } catch (err) {
-              console.error('[InsightVault] Failed to serialize range for healing:', err);
+    // 3. Only if it is NOT found in the current DOM, scroll up to load older history
+    if (!resolvedRange) {
+      console.log('[InsightVault] Highlight not found in current DOM. Scrolling up to load older messages...');
+      let retries = 25; // 7.5 seconds budget max
+      while (retries > 0 && !resolvedRange) {
+        scrollContainersToTop();
+        await new Promise(r => setTimeout(r, 300));
+
+        // Re-check by message element first
+        if (finalMessageId && finalMessageId !== 'unknown') {
+          messageEl = document.querySelector(`[data-message-id="${finalMessageId}"]`) as HTMLElement | null;
+          if (messageEl) {
+            resolvedRange = resolveHighlightRange(
+              messageEl,
+              highlightText,
+              domPath,
+              startOffset,
+              endOffset,
+              message.contextBefore,
+              message.contextAfter
+            );
+          }
+        }
+
+        // Re-check document body
+        if (!resolvedRange) {
+          resolvedRange = resolveHighlightRange(
+            document.body,
+            highlightText,
+            domPath,
+            startOffset,
+            endOffset,
+            message.contextBefore,
+            message.contextAfter
+          );
+          if (resolvedRange) {
+            messageEl = getMessageElementFromNode(resolvedRange.commonAncestorContainer);
+            if (messageEl) {
+              const realMessageId = messageEl.getAttribute('data-message-id') || 'unknown';
+              finalMessageId = realMessageId;
             }
           }
         }
+
+        retries--;
+        console.log(`[InsightVault] Scrolling/searching older history. Retries remaining: ${retries}`);
+      }
+    }
+
+    // 4. Heal the old highlight's range and message ID coordinates in IndexedDB if resolved during full-page fallback
+    if (resolvedRange && messageEl && finalMessageId !== 'unknown' && isContextValid() && insightId) {
+      try {
+        const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(resolvedRange, messageEl);
+        chrome.runtime.sendMessage({
+          type: 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES',
+          insightId,
+          messageId: finalMessageId,
+          domPath: healedPath,
+          startOffset: healedStart,
+          endOffset: healedEnd
+        }, () => {
+          if (chrome.runtime.lastError) { /* ignore */ }
+        });
+      } catch (err) {
+        console.error('[InsightVault] Failed to serialize range for healing:', err);
       }
     }
 
@@ -1330,13 +1804,18 @@ class SelectionMenu {
     }
 
     if (spansToGlow.length === 0) {
-      // Re-use resolved range if found during fallback search, otherwise deserialize
+      // Re-use resolved range if found during fallback search, otherwise resolve
       let range = resolvedRange;
-      if (!range && domPath && startOffset !== undefined && endOffset !== undefined) {
-        range = deserializeRange(messageEl, domPath, startOffset, endOffset);
-      }
-      if (!range || range.toString().trim() !== highlightText.trim()) {
-        range = findTextRange(messageEl, highlightText);
+      if (!range) {
+        range = resolveHighlightRange(
+          messageEl,
+          highlightText,
+          domPath,
+          startOffset,
+          endOffset,
+          message.contextBefore,
+          message.contextAfter
+        );
       }
 
       if (range) {
@@ -1373,7 +1852,9 @@ class SelectionMenu {
                 domPath: finalDomPath,
                 startOffset: finalStart,
                 endOffset: finalEnd,
-                messageId: finalMessageId
+                messageId: finalMessageId,
+                contextBefore: message.contextBefore,
+                contextAfter: message.contextAfter
               };
               if (!this.localHighlights.some(h => h.id === selectionId)) {
                 this.localHighlights.push(selectionObj);
@@ -1426,13 +1907,21 @@ function mount() {
     return;
   }
 
+  if ((window as any).__insightvault_instance__) {
+    try {
+      (window as any).__insightvault_instance__.destroy();
+    } catch (e) {
+      console.warn('[InsightVault] Error destroying previous instance:', e);
+    }
+  }
+
   try {
     const root = document.createElement('div');
     root.id = 'insightvault-root';
     root.style.display = 'none';
     document.body.appendChild(root);
 
-    new SelectionMenu();
+    (window as any).__insightvault_instance__ = new SelectionMenu();
     console.log('[InsightVault] SelectionMenu initialized successfully');
   } catch (error) {
     console.error('[InsightVault] Failed to mount:', error);
