@@ -9,6 +9,7 @@ import {
   renameCollection,
   deleteCollection,
   updateInsight,
+  healDatabase,
 } from '../lib/db';
 import type { Insight, Collection } from '../types/insight';
 import InsightCard from './InsightCard';
@@ -65,8 +66,33 @@ export default function App() {
   const [isCreatingCollection, setIsCreatingCollection] = useState(false);
   const [isEditingCollectionName, setIsEditingCollectionName] = useState(false);
   const [editedName, setEditedName] = useState('');
-  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [inputError, setInputError] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    collectionId: string;
+    collectionName: string;
+  } | null>(null);
+
+  function showToast(msg: string) {
+    setToast(msg);
+  }
+
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+
+  // Close context menu on any global click
+  useEffect(() => {
+    const handleCloseMenu = () => setContextMenu(null);
+    window.addEventListener('click', handleCloseMenu);
+    return () => window.removeEventListener('click', handleCloseMenu);
+  }, []);
 
   // Load database content
   async function refresh() {
@@ -77,7 +103,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    refresh();
+    (async () => {
+      await healDatabase();
+      await refresh();
+    })();
   }, []);
 
   // Listen to new insights added from content script
@@ -173,7 +202,12 @@ export default function App() {
   async function handleCreateCollection(e: React.FormEvent) {
     e.preventDefault();
     const name = newCollectionName.trim();
-    if (!name) return;
+    if (!name) {
+      setInputError(true);
+      showToast('Collection name cannot be empty');
+      return;
+    }
+    setInputError(false);
 
     try {
       const newColl = await createCollection(name);
@@ -209,6 +243,45 @@ export default function App() {
     if (!activeCollection || activeCollection.id === 'my-insights') return;
 
     try {
+      // Find all insights in the collection to be deleted
+      const insightsInCollection = insights.filter(i => i.collectionId === activeCollection.id);
+      
+      // Group selectionId's by conversationId
+      const selectionsByConvo: Record<string, string[]> = {};
+      insightsInCollection.forEach(insight => {
+        if (insight.selectionId && insight.conversationId) {
+          if (!selectionsByConvo[insight.conversationId]) {
+            selectionsByConvo[insight.conversationId] = [];
+          }
+          selectionsByConvo[insight.conversationId].push(insight.selectionId);
+        }
+      });
+
+      // Clear the corresponding highlights in chrome.storage.local
+      for (const [convoId, selectionIds] of Object.entries(selectionsByConvo)) {
+        const key = `insightvault_local_highlights_${convoId}`;
+        await new Promise<void>((resolve) => {
+          chrome.storage.local.get([key], (res) => {
+            const existing = (res[key] || []) as any[];
+            const filtered = existing.filter((h: any) => !selectionIds.includes(h.id));
+            if (filtered.length === 0) {
+              chrome.storage.local.remove([key], () => resolve());
+            } else {
+              chrome.storage.local.set({ [key]: filtered }, () => resolve());
+            }
+          });
+        });
+      }
+
+      // Notify content script in all matching tabs to reload their highlights
+      chrome.tabs.query({ url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
+        tabs.forEach((tab) => {
+          if (tab.id) {
+            chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+          }
+        });
+      });
+
       await deleteCollection(activeCollection.id);
       setShowDeleteConfirm(false);
       setActiveView({ type: 'collection', id: 'my-insights' });
@@ -237,7 +310,7 @@ export default function App() {
         const existing = (res[key] || []) as any[];
         const filtered = existing.filter((h: any) => h.id !== insightToDelete.selectionId);
         chrome.storage.local.set({ [key]: filtered }, () => {
-          chrome.tabs.query({ active: true }, (tabs) => {
+          chrome.tabs.query({ active: true, url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
             tabs.forEach((tab) => {
               if (tab.id) {
                 chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
@@ -262,6 +335,7 @@ export default function App() {
       domPath: insight.domPath,
       startOffset: insight.startOffset,
       endOffset: insight.endOffset,
+      pageUrl: insight.pageUrl,
     });
   }
 
@@ -287,12 +361,11 @@ export default function App() {
       const text = await file.text();
       try {
         const count = await importVault(text);
-        setImportMessage(`Imported ${count} insights`);
+        showToast(`Imported ${count} insights`);
         refresh();
       } catch {
-        setImportMessage('Import failed - check the file format');
+        showToast('Import failed - check the file format');
       }
-      setTimeout(() => setImportMessage(null), 3000);
     };
     input.click();
   }
@@ -344,14 +417,20 @@ export default function App() {
 
             {/* Inline Collection Creator */}
             {isCreatingCollection && (
-              <form onSubmit={handleCreateCollection} className="px-4 py-1.5 flex gap-2">
+              <form onSubmit={handleCreateCollection} className="px-4 py-1.5 flex gap-2" noValidate>
                 <input
                   type="text"
-                  required
                   value={newCollectionName}
-                  onChange={(e) => setNewCollectionName(e.target.value)}
+                  onChange={(e) => {
+                    setNewCollectionName(e.target.value);
+                    if (inputError) setInputError(false);
+                  }}
                   placeholder="New collection name..."
-                  className="flex-1 text-xs border border-slate-300 rounded px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className={`flex-1 text-xs border rounded px-2.5 py-1 focus:outline-none focus:ring-1 transition-all ${
+                    inputError
+                      ? 'border-red-500 focus:ring-red-500 bg-red-50/50 animate-shake'
+                      : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'
+                  }`}
                 />
                 <button
                   type="submit"
@@ -376,6 +455,15 @@ export default function App() {
                       setGlobalQuery('');
                       setLocalQuery('');
                       setIsEditingCollectionName(false);
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setContextMenu({
+                        x: e.clientX,
+                        y: e.clientY,
+                        collectionId: coll.id,
+                        collectionName: coll.name
+                      });
                     }}
                     className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                       isActive
@@ -502,9 +590,22 @@ export default function App() {
                       </button>
                     </form>
                   ) : (
-                    <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center justify-between w-full animate-fade-in">
                       <div className="flex flex-col gap-0.5">
-                        <h2 className="text-base font-bold text-slate-900">{activeCollection.name}</h2>
+                        <h2
+                          className="text-base font-bold text-slate-900 cursor-context-menu"
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setContextMenu({
+                              x: e.clientX,
+                              y: e.clientY,
+                              collectionId: activeCollection.id,
+                              collectionName: activeCollection.name
+                            });
+                          }}
+                        >
+                          {activeCollection.name}
+                        </h2>
                         <p className="text-xs text-slate-400">{displayedInsights.length} insights</p>
                       </div>
 
@@ -633,10 +734,49 @@ export default function App() {
         </div>
       )}
 
-      {/* Backup Toast Message */}
-      {importMessage && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs font-semibold bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl z-50 transition-all duration-300">
-          {importMessage}
+      {/* Toast Indication Message */}
+      {toast && (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs font-semibold bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-xl z-50 animate-toast transition-all duration-300">
+          {toast}
+        </div>
+      )}
+
+      {/* Custom Context Menu */}
+      {contextMenu && (
+        <div
+          className="fixed bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-36 z-50 flex flex-col text-left animate-menu"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {contextMenu.collectionId !== 'my-insights' ? (
+            <>
+              <button
+                onClick={() => {
+                  setIsEditingCollectionName(true);
+                  setEditedName(contextMenu.collectionName);
+                  setActiveView({ type: 'collection', id: contextMenu.collectionId });
+                  setContextMenu(null);
+                }}
+                className="px-3.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50 font-medium transition-colors w-full text-left"
+              >
+                ✏️ Rename Folder
+              </button>
+              <button
+                onClick={() => {
+                  setActiveView({ type: 'collection', id: contextMenu.collectionId });
+                  setShowDeleteConfirm(true);
+                  setContextMenu(null);
+                }}
+                className="px-3.5 py-1.5 text-xs text-red-600 hover:bg-red-50 font-medium transition-colors w-full text-left"
+              >
+                🗑️ Delete Folder
+              </button>
+            </>
+          ) : (
+            <div className="px-3 py-2 text-[10px] text-slate-400 font-semibold italic select-none">
+              🔒 Default Folder
+            </div>
+          )}
         </div>
       )}
     </div>

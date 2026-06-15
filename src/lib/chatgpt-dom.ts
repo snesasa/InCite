@@ -2,9 +2,24 @@
 // messages, and to re-locate saved highlights later.
 
 export function getConversationId(): string {
-  // ChatGPT URLs look like https://chatgpt.com/c/<uuid>
-  const match = window.location.pathname.match(/\/c\/([a-zA-Z0-9-]+)/);
-  return match ? match[1] : 'unsaved';
+  const path = window.location.pathname;
+  // Match standard chat URL: /c/<uuid>
+  const cMatch = path.match(/\/c\/([a-zA-Z0-9-]+)/);
+  if (cMatch) return cMatch[1];
+  
+  // Match shared chat URL: /gg/<id> or /share/<id>
+  const shareMatch = path.match(/\/(gg|share)\/([a-zA-Z0-9-]+)/);
+  if (shareMatch) return shareMatch[2];
+  
+  // Match custom GPTs URL: /g/g-[a-zA-Z0-9-]+(-[a-zA-Z0-9-]+)?\/c\/([a-zA-Z0-9-]+)/);
+  const gMatch = path.match(/\/g\/g-[a-zA-Z0-9-]+(-[a-zA-Z0-9-]+)?\/c\/([a-zA-Z0-9-]+)/);
+  if (gMatch) return gMatch[2];
+  
+  // Check if there is any other UUID in the pathname that could be the convo ID
+  const uuidMatch = path.match(/\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/);
+  if (uuidMatch) return uuidMatch[1];
+
+  return 'unsaved';
 }
 
 export function getConversationTitle(): string {

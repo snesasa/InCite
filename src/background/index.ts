@@ -56,12 +56,32 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
       });
 
-      const target = tabs.find((tab) =>
-        tab.url?.includes(message.conversationId)
-      );
+      const target = tabs.find((tab) => {
+        if (!tab.url) return false;
+        const tabUrlLower = tab.url.toLowerCase();
+        
+        // Prioritize conversation ID match if valid to support workspace path prefixes
+        if (message.conversationId && message.conversationId !== 'unsaved') {
+          if (tabUrlLower.includes(message.conversationId.toLowerCase())) {
+            return true;
+          }
+        }
+
+        // Fallback to pageUrl pathname matching
+        if (message.pageUrl) {
+          try {
+            const tabPath = new URL(tab.url).pathname.replace(/\/$/, '').toLowerCase();
+            const targetPath = new URL(message.pageUrl).pathname.replace(/\/$/, '').toLowerCase();
+            return tabPath === targetPath;
+          } catch (e) {
+            return false;
+          }
+        }
+        return false;
+      });
 
       // Always set the pending scroll key so content scripts can pick it up on load or tab change
-      const pendingKey = `insightvault_pending_scroll_${message.conversationId}`;
+      const pendingKey = 'insightvault_pending_scroll';
       await chrome.storage.local.set({
         [pendingKey]: {
           insightId: message.insightId,
@@ -71,6 +91,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           domPath: message.domPath,
           startOffset: message.startOffset,
           endOffset: message.endOffset,
+          pageUrl: message.pageUrl,
+          conversationId: message.conversationId,
           timestamp: Date.now()
         }
       });
@@ -89,13 +111,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           domPath: message.domPath,
           startOffset: message.startOffset,
           endOffset: message.endOffset,
+          pageUrl: message.pageUrl,
+          conversationId: message.conversationId
         });
         sendResponse({ ok: true });
       } else {
         // Conversation not open in any tab - open a new one.
-        await chrome.tabs.create({
-          url: `https://chatgpt.com/c/${message.conversationId}`,
-        });
+        const targetUrl = message.pageUrl || `https://chatgpt.com/c/${message.conversationId}`;
+        await chrome.tabs.create({ url: targetUrl });
         sendResponse({ ok: true, openedNewTab: true });
       }
     })();

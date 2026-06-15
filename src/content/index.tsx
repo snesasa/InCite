@@ -153,6 +153,15 @@ function serializeRange(range: Range, messageEl: HTMLElement) {
   };
 }
 
+// Helper to generate a clean, short default name from highlighted text (first 5-6 words)
+function getDefaultInsightName(text: string): string {
+  const cleanText = text.trim().replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+  if (!cleanText) return 'Untitled Insight';
+  const words = cleanText.split(' ');
+  const shortPhrase = words.slice(0, 6).join(' ');
+  return shortPhrase.length > 45 ? shortPhrase.slice(0, 45) + '…' : shortPhrase;
+}
+
 // Range deserialization
 function deserializeRange(messageEl: HTMLElement, domPath: string, startOffset: number, endOffset: number): Range | null {
   try {
@@ -173,70 +182,82 @@ function deserializeRange(messageEl: HTMLElement, domPath: string, startOffset: 
 
 // Fallback search to find a text range within an element
 function findTextRange(root: HTMLElement, searchText: string): Range | null {
-  const normalizedSearch = searchText.replace(/\s+/g, ' ').trim();
+  // Normalize quotes and spaces in search text
+  const cleanStr = (str: string) => str
+    .replace(/[\u201c\u201d]/g, '"') // smart double quotes
+    .replace(/[\u2018\u2019]/g, "'") // smart single quotes
+    .replace(/\u00a0/g, ' ')         // non-breaking spaces
+    .replace(/\s+/g, ' ')            // duplicate spaces
+    .toLowerCase()
+    .trim();
+
+  const normalizedSearch = cleanStr(searchText);
   if (!normalizedSearch) return null;
 
   const textNodes: { node: Text; start: number; end: number }[] = [];
-  let currentOffset = 0;
+  let fullText = '';
   
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node: Node | null;
   while ((node = walker.nextNode())) {
     const text = node.nodeValue || '';
     if (text.length > 0) {
+      if (fullText.length > 0) {
+        fullText += '\n'; // Add spacing separator between DOM elements
+      }
       textNodes.push({
         node: node as Text,
-        start: currentOffset,
-        end: currentOffset + text.length,
+        start: fullText.length,
+        end: fullText.length + text.length,
       });
-      currentOffset += text.length;
+      fullText += text;
     }
   }
 
-  const fullText = textNodes.map(tn => tn.node.nodeValue).join('');
-  const normalizedFullText = fullText.replace(/\s+/g, ' ');
-
-  const index = normalizedFullText.indexOf(normalizedSearch);
-  if (index === -1) {
-    const directIndex = fullText.indexOf(searchText);
-    if (directIndex === -1) return null;
-    return createRangeFromOffsets(textNodes, directIndex, directIndex + searchText.length);
-  }
-
-  let rawStart = -1;
-  let rawEnd = -1;
-  let normIdx = 0;
-  let rawIdx = 0;
-
-  while (rawIdx < fullText.length) {
-    const isRawSpace = /\s/.test(fullText[rawIdx]);
-    const isNormSpace = normIdx < normalizedFullText.length && /\s/.test(normalizedFullText[normIdx]);
-
-    if (normIdx === index) {
-      rawStart = rawIdx;
-    }
-    if (normIdx === index + normalizedSearch.length) {
-      rawEnd = rawIdx;
-      break;
-    }
-
-    if (isRawSpace) {
-      rawIdx++;
-      if (isNormSpace) {
-        normIdx++;
+  // Build the clean mapping translation table for fullText
+  let cleanedFullText = '';
+  const indexMap: number[] = [];
+  
+  let i = 0;
+  while (i < fullText.length) {
+    const char = fullText[i];
+    if (/\s/.test(char)) {
+      cleanedFullText += ' ';
+      indexMap.push(i);
+      i++;
+      while (i < fullText.length && /\s/.test(fullText[i])) {
+        i++;
       }
-    } else {
-      if (fullText[rawIdx] === normalizedFullText[normIdx]) {
-        rawIdx++;
-        normIdx++;
-      } else {
-        rawIdx++;
-      }
+      continue;
     }
+    
+    let cleanChar = char;
+    if (char === '\u201c' || char === '\u201d') {
+      cleanChar = '"';
+    } else if (char === '\u2018' || char === '\u2019') {
+      cleanChar = "'";
+    } else if (char === '\u00a0') {
+      cleanChar = ' ';
+    }
+    
+    cleanedFullText += cleanChar.toLowerCase();
+    indexMap.push(i);
+    i++;
   }
 
-  if (rawStart !== -1 && rawEnd !== -1) {
+  const matchIndex = cleanedFullText.indexOf(normalizedSearch);
+  if (matchIndex !== -1) {
+    const rawStart = indexMap[matchIndex];
+    const rawEndIndex = matchIndex + normalizedSearch.length - 1;
+    // Handle bounds
+    const rawEnd = rawEndIndex < indexMap.length ? indexMap[rawEndIndex] + 1 : fullText.length;
     return createRangeFromOffsets(textNodes, rawStart, rawEnd);
+  }
+
+  // Fallback to direct substring search in case clean mapping fails
+  const directIdx = fullText.toLowerCase().indexOf(searchText.toLowerCase());
+  if (directIdx !== -1) {
+    return createRangeFromOffsets(textNodes, directIdx, directIdx + searchText.length);
   }
 
   return null;
@@ -261,6 +282,23 @@ function createRangeFromOffsets(
       endNode = tn.node;
       endNodeOffset = endOffset - tn.start;
       break;
+    }
+  }
+
+  // Fallback if offset fell exactly on a separator boundary
+  if (!startNode && textNodes.length > 0) {
+    const nextNode = textNodes.find(tn => tn.start > startOffset);
+    if (nextNode) {
+      startNode = nextNode.node;
+      startNodeOffset = 0;
+    }
+  }
+
+  if (!endNode && textNodes.length > 0) {
+    const prevNode = [...textNodes].reverse().find(tn => tn.end < endOffset);
+    if (prevNode) {
+      endNode = prevNode.node;
+      endNodeOffset = prevNode.node.length;
     }
   }
 
@@ -393,6 +431,60 @@ function showToast(message: string, duration = 3000) {
   }, duration);
 }
 
+// Helper to check if a DOM node is inside an editable rich text container
+function isInsideEditable(node: Node | null): boolean {
+  let el = node instanceof HTMLElement ? node : node?.parentElement ?? null;
+  while (el) {
+    if (el.contentEditable === 'true' || el.hasAttribute('contenteditable')) {
+      return true;
+    }
+    if (el.classList.contains('contenteditable') || el.classList.contains('ProseMirror') || el.classList.contains('lexical-editor')) {
+      return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+// Helper to scroll all potential containers to top to trigger virtualization loading
+function scrollContainersToTop() {
+  if (window.scrollY === 0) {
+    window.scrollTo({ top: 10 });
+  }
+  window.scrollTo({ top: 0 });
+  window.dispatchEvent(new Event('scroll', { bubbles: true }));
+  document.dispatchEvent(new Event('scroll', { bubbles: true }));
+
+  // Scrape and scroll any container with overflow-y auto or scroll
+  const scrollArea = document.querySelector('main') || document.body;
+  const allElements = scrollArea.querySelectorAll('*');
+  allElements.forEach(el => {
+    try {
+      const style = window.getComputedStyle(el);
+      if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+        const currentScroll = el.scrollTop;
+        if (currentScroll === 0) {
+          el.scrollTop = 10;
+        }
+        el.scrollTop = 0;
+        el.dispatchEvent(new Event('scroll', { bubbles: true }));
+      }
+    } catch (e) {
+      // ignore
+    }
+  });
+
+  const scrollables = document.querySelectorAll('main div.overflow-y-auto, div[class*="react-scroll-to-bottom"], main, [class*="ConversationLog"], [class*="conversation-log"]');
+  scrollables.forEach(el => {
+    const currentScroll = el.scrollTop;
+    if (currentScroll === 0) {
+      el.scrollTop = 10;
+    }
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event('scroll', { bubbles: true }));
+  });
+}
+
 // Vanilla JS Selection Menu
 class SelectionMenu {
   private menuElement: HTMLDivElement | null = null;
@@ -412,10 +504,22 @@ class SelectionMenu {
   private lastUrl = '';
   private unsavedInsightIdsSavedThisSession: string[] = [];
 
+  private selectionListenerRef = () => this.handleSelectionChange();
+  private clickOutsideListenerRef = (e: MouseEvent) => {
+    if (!this.menuElement || this.menuElement.style.display === 'none') return;
+    const target = e.target as HTMLElement;
+    if (!this.menuElement.contains(target)) {
+      this.hide();
+      window.getSelection()?.removeAllRanges();
+    }
+  };
+  private mutationTimeout: ReturnType<typeof setTimeout> | null = null;
+
   constructor() {
     this.lastUrl = window.location.href;
     this.setupSelectionListener();
     this.setupMessageListener();
+    this.setupStorageListener();
     this.setupMutationObserver();
     this.setupClickOutsideListener();
     this.loadConversationState();
@@ -423,20 +527,11 @@ class SelectionMenu {
 
   private setupSelectionListener() {
     console.log('[InsightVault] Setting up selection listener');
-    document.addEventListener('selectionchange', () => {
-      this.handleSelectionChange();
-    });
+    document.addEventListener('selectionchange', this.selectionListenerRef);
   }
 
   private setupClickOutsideListener() {
-    document.addEventListener('mousedown', (e) => {
-      if (!this.menuElement || this.menuElement.style.display === 'none') return;
-      const target = e.target as HTMLElement;
-      if (!this.menuElement.contains(target)) {
-        this.hide();
-        window.getSelection()?.removeAllRanges();
-      }
-    });
+    document.addEventListener('mousedown', this.clickOutsideListenerRef);
   }
 
   private setupMutationObserver() {
@@ -445,6 +540,9 @@ class SelectionMenu {
         if (this.mutationObserver) {
           this.mutationObserver.disconnect();
         }
+        if (this.mutationTimeout) {
+          clearTimeout(this.mutationTimeout);
+        }
         return;
       }
 
@@ -452,8 +550,13 @@ class SelectionMenu {
         this.lastUrl = window.location.href;
         this.loadConversationState();
       } else {
-        this.applyAllStoredHighlightsToDOM();
-        this.checkAndProcessPendingScroll();
+        if (this.mutationTimeout) {
+          clearTimeout(this.mutationTimeout);
+        }
+        this.mutationTimeout = setTimeout(() => {
+          this.applyAllStoredHighlightsToDOM();
+          this.checkAndProcessPendingScroll();
+        }, 300);
       }
     });
 
@@ -572,34 +675,73 @@ class SelectionMenu {
 
   private async checkAndProcessPendingScroll() {
     if (this.isGlowing) return;
-    const convoId = getConversationId();
-    if (!convoId || convoId === 'unsaved') return;
-
     if (!isContextValid()) return;
 
-    const key = `insightvault_pending_scroll_${convoId}`;
     try {
+      const currentConvoId = getConversationId();
+      const currentUrl = window.location.href;
+      
+      const key = 'insightvault_pending_scroll';
       const res = await new Promise<any>((resolve) => {
         chrome.storage.local.get([key], (r) => resolve(r));
       });
+      
       const pending = res[key];
-      if (pending) {
-        // Check if the message element is in the DOM
-        const messageEl = document.querySelector(`[data-message-id="${pending.messageId}"]`);
-        if (messageEl) {
-          // Found it! Let's clear the pending scroll first so we don't trigger it again
+      if (!pending) return;
+
+      let isMatch = false;
+      
+      if (pending.conversationId && pending.conversationId !== 'unsaved' && currentConvoId !== 'unsaved') {
+        isMatch = (currentConvoId.toLowerCase() === pending.conversationId.toLowerCase());
+      }
+      
+      if (!isMatch && pending.pageUrl) {
+        try {
+          const currentPath = new URL(currentUrl).pathname.replace(/\/$/, '').toLowerCase();
+          const pendingPath = new URL(pending.pageUrl).pathname.replace(/\/$/, '').toLowerCase();
+          isMatch = (currentPath === pendingPath);
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      if (isMatch) {
+        // Check if any message element is rendered (indicates the chat has loaded)
+        const anyMessageEl = document.querySelector('[data-message-id]');
+        if (anyMessageEl) {
+          // Found at least one message! Let's clear the pending scroll first to prevent repeat execution
           await new Promise<void>((resolve) => {
             chrome.storage.local.remove([key], () => resolve());
           });
           // Perform the scroll and glow
           this.scrollToAndGlowSelection(pending);
         } else {
-          // If the pending scroll is too old (e.g. older than 60 seconds), discard it to avoid stale scrolls
-          if (Date.now() - pending.timestamp > 60000) {
+          // If the pending scroll is too old (e.g. older than 15 seconds), discard it to avoid stale scrolls
+          if (Date.now() - pending.timestamp > 15000) {
             await new Promise<void>((resolve) => {
               chrome.storage.local.remove([key], () => resolve());
             });
           }
+        }
+      } else {
+        // Mismatch between pending scroll convo/URL and current page!
+        // If the pending scroll is very recent (e.g. less than 10 seconds old),
+        // and we are currently on a different page (like 'unsaved' or another conversation),
+        // it means we failed to load the target conversation (e.g., redirected).
+        if (Date.now() - pending.timestamp < 10000) {
+          const isUnsaved = currentConvoId === 'unsaved';
+          const hasMain = document.querySelector('main');
+          if (isUnsaved && hasMain) {
+            await new Promise<void>((resolve) => {
+              chrome.storage.local.remove([key], () => resolve());
+            });
+            showToast('Unable to locate conversation. It may have been deleted.');
+          }
+        } else {
+          // Discard old stale pending scrolls for other conversations
+          await new Promise<void>((resolve) => {
+            chrome.storage.local.remove([key], () => resolve());
+          });
         }
       }
     } catch (e) {
@@ -633,12 +775,16 @@ class SelectionMenu {
       const existingSpans = document.querySelectorAll(`span.insightvault-highlight[data-selection-id="${h.id}"]`);
       if (existingSpans.length > 0) continue;
 
-      const messageEl = document.querySelector(`[data-message-id="${h.messageId}"]`) as HTMLElement | null;
-      if (!messageEl) continue;
+      const messageEl = h.messageId && h.messageId !== 'unknown'
+        ? document.querySelector(`[data-message-id="${h.messageId}"]`) as HTMLElement | null
+        : null;
+      const parentEl = messageEl || document.body;
 
-      let range = deserializeRange(messageEl, h.domPath, h.startOffset, h.endOffset);
+      if (isInsideEditable(parentEl)) continue;
+
+      let range = deserializeRange(parentEl, h.domPath, h.startOffset, h.endOffset);
       if (!range || range.toString().trim() !== h.text.trim()) {
-        range = findTextRange(messageEl, h.text);
+        range = findTextRange(parentEl, h.text);
       }
 
       if (range) {
@@ -648,6 +794,17 @@ class SelectionMenu {
   }
 
   private handleSelectionChange() {
+    if (!isContextValid()) {
+      document.removeEventListener('selectionchange', this.selectionListenerRef);
+      document.removeEventListener('mousedown', this.clickOutsideListenerRef);
+      if (this.mutationObserver) {
+        this.mutationObserver.disconnect();
+      }
+      if (this.mutationTimeout) {
+        clearTimeout(this.mutationTimeout);
+      }
+      return;
+    }
     if (this.isGlowing) return;
 
     const selection = window.getSelection();
@@ -694,13 +851,10 @@ class SelectionMenu {
     }
 
     const messageEl = getMessageElementFromNode(range.commonAncestorContainer);
-    if (!messageEl) {
-      return;
-    }
 
     this.selectedText = this.previousSelectedText;
     this.conversationId = getConversationId();
-    this.messageId = getMessageId(range.commonAncestorContainer);
+    this.messageId = messageEl ? getMessageId(range.commonAncestorContainer) : 'unknown';
     this.currentRange = range.cloneRange();
 
     // Prevent re-prompting if this selection text inside the message is already bookmarked
@@ -762,7 +916,7 @@ class SelectionMenu {
 
   private showModal() {
     getCollectionsViaBackground().then((collections) => {
-      const defaultName = this.selectedText.length > 60 ? this.selectedText.slice(0, 60) + '…' : this.selectedText;
+      const defaultName = getDefaultInsightName(this.selectedText);
 
       let modalOverlay = document.getElementById('insightvault-modal-overlay') as HTMLDivElement | null;
       if (!modalOverlay) {
@@ -787,7 +941,7 @@ class SelectionMenu {
           <div class="insightvault-modal-body">
             <div class="insightvault-field">
               <label for="insightvault-name-input">Insight Name <span class="insightvault-required">*</span></label>
-              <input type="text" id="insightvault-name-input" class="insightvault-text-input" value="${defaultName}" required>
+              <input type="text" id="insightvault-name-input" class="insightvault-text-input" placeholder="e.g. Key Concept" value="${defaultName}">
             </div>
             
             <div class="insightvault-field">
@@ -847,11 +1001,9 @@ class SelectionMenu {
       });
 
       saveBtn.addEventListener('click', async () => {
-        const title = nameInput.value.trim();
+        let title = nameInput.value.trim();
         if (!title) {
-          nameInput.focus();
-          nameInput.classList.add('insightvault-input-error');
-          return;
+          title = getDefaultInsightName(this.selectedText);
         }
 
         const selectedCollectionInput = modalOverlay!.querySelector('input[name="insightvault-collection-select"]:checked') as HTMLInputElement;
@@ -891,18 +1043,23 @@ class SelectionMenu {
     this.isLoading = true;
 
     const messageEl = getMessageElementFromNode(this.currentRange.commonAncestorContainer);
-    if (!messageEl) {
-      showToast('❌ Error: Message container not found');
-      this.isLoading = false;
-      this.hide();
-      return;
-    }
+    const parentEl = messageEl || document.body;
 
     const uniqueSelectionId = `sel_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const pageUrl = window.location.href;
     const timestamp = new Date().toISOString();
 
-    const { domPath, startOffset, endOffset } = serializeRange(this.currentRange, messageEl);
+    let domPath = '';
+    let startOffset = 0;
+    let endOffset = 0;
+    try {
+      const serialized = serializeRange(this.currentRange, parentEl);
+      domPath = serialized.domPath;
+      startOffset = serialized.startOffset;
+      endOffset = serialized.endOffset;
+    } catch (err) {
+      console.error('[InsightVault] Failed to serialize range:', err);
+    }
 
     const selectionObj = {
       id: uniqueSelectionId,
@@ -916,10 +1073,17 @@ class SelectionMenu {
     };
 
     try {
-      if (doHighlight) {
-        highlightRange(this.currentRange, uniqueSelectionId);
-        await saveLocalHighlight(this.conversationId, selectionObj);
-        this.localHighlights.push(selectionObj);
+      let highlightApplied = false;
+
+      if (doHighlight && !isInsideEditable(this.currentRange.commonAncestorContainer)) {
+        try {
+          highlightRange(this.currentRange, uniqueSelectionId);
+          await saveLocalHighlight(this.conversationId, selectionObj);
+          this.localHighlights.push(selectionObj);
+          highlightApplied = true;
+        } catch (domErr) {
+          console.warn('[InsightVault] DOM highlighting failed, skipping visual span:', domErr);
+        }
       }
 
       if (doBookmark) {
@@ -958,10 +1122,8 @@ class SelectionMenu {
       this.hide();
 
       const toastMsg =
-        doHighlight && doBookmark
+        doHighlight && highlightApplied
           ? 'Saved to vault'
-          : doHighlight
-          ? 'Highlight added'
           : 'Bookmark saved';
       showToast(toastMsg);
 
@@ -984,13 +1146,29 @@ class SelectionMenu {
     });
   }
 
+  private setupStorageListener() {
+    if (!isContextValid()) return;
+    try {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (!isContextValid()) return;
+        if (areaName === 'local' && changes['insightvault_pending_scroll']) {
+          const newValue = changes['insightvault_pending_scroll'].newValue;
+          if (newValue) {
+            this.checkAndProcessPendingScroll();
+          }
+        }
+      });
+    } catch (e) {
+      console.warn('[InsightVault] Failed to setup storage listener:', e);
+    }
+  }
+
   private async scrollToAndGlowSelection(message: any) {
     const { insightId, messageId, highlightText, selectionId, domPath, startOffset, endOffset } = message;
 
-    // Clear pending scroll for this conversation if any
-    if (isContextValid() && this.conversationId) {
-      const pendingKey = `insightvault_pending_scroll_${this.conversationId}`;
-      chrome.storage.local.remove([pendingKey]).catch(() => {});
+    // Clear pending scroll static key
+    if (isContextValid()) {
+      chrome.storage.local.remove(['insightvault_pending_scroll']).catch(() => {});
     }
 
     this.isGlowing = true;
@@ -1000,40 +1178,53 @@ class SelectionMenu {
     }
 
     let messageEl: HTMLElement | null = null;
+    let finalMessageId = messageId || 'unknown';
 
-    if (messageId && messageId !== 'unknown') {
-      messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+    if (finalMessageId && finalMessageId !== 'unknown') {
+      messageEl = document.querySelector(`[data-message-id="${finalMessageId}"]`) as HTMLElement | null;
       if (!messageEl) {
         console.log('[InsightVault] Message element not found in DOM (possibly virtualized). Scrolling up to load older messages...');
-        const container = document.querySelector('main div.overflow-y-auto') || 
-                          document.querySelector('div[class*="react-scroll-to-bottom"]') ||
-                          document.documentElement;
-                          
-        let retries = 15;
+        let retries = 25; // 7.5 seconds total wait budget
         while (retries > 0 && !messageEl) {
-          container.scrollTop = 0; // Scroll to top to trigger loading older messages
-          await new Promise(r => setTimeout(r, 200));
-          messageEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+          scrollContainersToTop();
+          await new Promise(r => setTimeout(r, 300));
+          messageEl = document.querySelector(`[data-message-id="${finalMessageId}"]`) as HTMLElement | null;
           retries--;
           console.log(`[InsightVault] Retrying scroll-up search for message. Retries left: ${retries}`);
         }
       }
     }
 
+    let resolvedRange: Range | null = null;
+
     // Fallback: If messageId is unknown or still not found, search the whole page for the text
     if (!messageEl) {
       console.log('[InsightVault] Falling back to full page text search for:', highlightText);
-      const range = findTextRange(document.body, highlightText);
-      if (range) {
-        messageEl = getMessageElementFromNode(range.commonAncestorContainer);
+      resolvedRange = findTextRange(document.body, highlightText);
+      
+      // If text not found, scroll up a few times to see if we can load it from older history
+      if (!resolvedRange) {
+        console.log('[InsightVault] Text not found. Scrolling up to load more history for text search...');
+        let retries = 15;
+        while (retries > 0 && !resolvedRange) {
+          scrollContainersToTop();
+          await new Promise(r => setTimeout(r, 300));
+          resolvedRange = findTextRange(document.body, highlightText);
+          retries--;
+        }
+      }
+
+      if (resolvedRange) {
+        messageEl = getMessageElementFromNode(resolvedRange.commonAncestorContainer);
         if (messageEl) {
           const realMessageId = messageEl.getAttribute('data-message-id') || 'unknown';
+          finalMessageId = realMessageId;
           console.log(`[InsightVault] Located message container dynamically. Real ID: ${realMessageId}`);
           
           // Heal the old highlight's range and message ID coordinates in IndexedDB!
           if (realMessageId !== 'unknown' && isContextValid() && insightId) {
             try {
-              const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(range, messageEl);
+              const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(resolvedRange, messageEl);
               chrome.runtime.sendMessage({
                 type: 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES',
                 insightId,
@@ -1053,7 +1244,49 @@ class SelectionMenu {
     }
 
     if (!messageEl) {
-      console.warn('[InsightVault] Could not find message element for text context:', messageId);
+      if (resolvedRange) {
+        // Fallback Scroll & Highlight directly using the resolved range if no message container was found
+        const parentEl = resolvedRange.startContainer.parentElement;
+        if (parentEl) {
+          parentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (isInsideEditable(parentEl)) {
+            // Safe glow for editable areas
+            parentEl.classList.remove('insightvault-glow-active');
+            void parentEl.offsetWidth; // force reflow
+            parentEl.classList.add('insightvault-glow-active');
+            setTimeout(() => {
+              parentEl.classList.remove('insightvault-glow-active');
+              this.isGlowing = false;
+            }, 2400);
+            return;
+          }
+          const isTemp = !selectionId;
+          const spans = highlightRange(resolvedRange, selectionId || 'temp_glow', isTemp);
+          if (spans.length > 0) {
+            spans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            // Trigger active glow (restart animation using reflow)
+            spans.forEach(span => {
+              span.classList.remove('insightvault-glow-active');
+              void span.offsetWidth; // Force reflow to restart CSS animation
+              span.classList.add('insightvault-glow-active');
+            });
+            this.lastGlowedSpans = spans;
+
+            setTimeout(() => {
+              spans.forEach(span => span.classList.remove('insightvault-glow-active'));
+              if (spans.some(span => span.classList.contains('insightvault-temp-glow'))) {
+                removeTemporaryGlows(selectionId || 'temp_glow');
+              }
+              this.isGlowing = false;
+            }, 2400);
+            return;
+          }
+        }
+      }
+
+      console.warn('[InsightVault] Could not find message element for text context:', finalMessageId);
+      showToast('Highlight not found. Try scrolling up manually to load older messages.');
       this.isGlowing = false;
       return;
     }
@@ -1069,29 +1302,73 @@ class SelectionMenu {
       }
     }
 
-    if (spansToGlow.length === 0 && domPath && startOffset !== undefined && endOffset !== undefined) {
-      let range = deserializeRange(messageEl, domPath, startOffset, endOffset);
+    if (spansToGlow.length === 0) {
+      // Re-use resolved range if found during fallback search, otherwise deserialize
+      let range = resolvedRange;
+      if (!range && domPath && startOffset !== undefined && endOffset !== undefined) {
+        range = deserializeRange(messageEl, domPath, startOffset, endOffset);
+      }
       if (!range || range.toString().trim() !== highlightText.trim()) {
         range = findTextRange(messageEl, highlightText);
       }
 
       if (range) {
-        spansToGlow = highlightRange(range, selectionId || 'temp_glow', true);
-      }
-    }
+        const isEditableArea = isInsideEditable(messageEl || document.body);
+        if (isEditableArea) {
+          // For editable zones, scroll to the paragraph and glow it without injecting DOM highlight spans (prevents editor corruption)
+          const parentEl = range.startContainer.parentElement;
+          if (parentEl) {
+            parentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            parentEl.classList.remove('insightvault-glow-active');
+            void parentEl.offsetWidth; // force reflow
+            parentEl.classList.add('insightvault-glow-active');
+            setTimeout(() => {
+              parentEl.classList.remove('insightvault-glow-active');
+              this.isGlowing = false;
+            }, 2400);
+            return;
+          }
+        } else {
+          // Since the user is navigating to a saved highlight, highlight it permanently
+          const isTemp = !selectionId;
+          spansToGlow = highlightRange(range, selectionId || 'temp_glow', isTemp);
 
-    if (spansToGlow.length === 0) {
-      const range = findTextRange(messageEl, highlightText);
-      if (range) {
-        spansToGlow = highlightRange(range, selectionId || 'temp_glow', true);
+          // Keep local highlights list in sync so the MutationObserver doesn't un-apply it
+          if (selectionId && isContextValid()) {
+            try {
+              const pageUrl = window.location.href;
+              const { domPath: finalDomPath, startOffset: finalStart, endOffset: finalEnd } = serializeRange(range, messageEl || document.body);
+              const selectionObj: LocalHighlight = {
+                id: selectionId,
+                text: highlightText,
+                url: pageUrl,
+                timestamp: Date.now(),
+                domPath: finalDomPath,
+                startOffset: finalStart,
+                endOffset: finalEnd,
+                messageId: finalMessageId
+              };
+              if (!this.localHighlights.some(h => h.id === selectionId)) {
+                this.localHighlights.push(selectionObj);
+                saveLocalHighlight(this.conversationId, selectionObj).catch(() => {});
+              }
+            } catch (e) {
+              console.error('[InsightVault] Failed to register local highlight from scroll:', e);
+            }
+          }
+        }
       }
     }
 
     if (spansToGlow.length > 0) {
       spansToGlow[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-      // Trigger active glow
-      spansToGlow.forEach(span => span.classList.add('insightvault-glow-active'));
+      // Trigger active glow (restart animation using reflow)
+      spansToGlow.forEach(span => {
+        span.classList.remove('insightvault-glow-active');
+        void span.offsetWidth; // Force reflow to restart CSS animation
+        span.classList.add('insightvault-glow-active');
+      });
       this.lastGlowedSpans = spansToGlow;
 
       setTimeout(() => {
@@ -1102,6 +1379,9 @@ class SelectionMenu {
         this.isGlowing = false;
       }, 2400);
     } else {
+      // Glow the whole message block
+      messageEl.classList.remove('insightvault-glow-active');
+      void messageEl.offsetWidth; // Force reflow to restart CSS animation
       messageEl.classList.add('insightvault-glow-active');
       setTimeout(() => {
         messageEl.classList.remove('insightvault-glow-active');

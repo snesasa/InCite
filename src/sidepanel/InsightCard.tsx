@@ -16,14 +16,32 @@ function timeAgo(timestampStr: string): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
+const listeners = new Set<() => void>();
+let centralizedInterval: ReturnType<typeof setInterval> | null = null;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!centralizedInterval) {
+    centralizedInterval = setInterval(() => {
+      listeners.forEach(l => l());
+    }, 15000);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && centralizedInterval) {
+      clearInterval(centralizedInterval);
+      centralizedInterval = null;
+    }
+  };
+}
+
 export function RelativeTimestamp({ timestamp }: { timestamp: string }) {
   const [timeStr, setTimeStr] = useState(() => timeAgo(timestamp));
 
   useEffect(() => {
     const update = () => setTimeStr(timeAgo(timestamp));
     update();
-    const interval = setInterval(update, 30000);
-    return () => clearInterval(interval);
+    return subscribe(update);
   }, [timestamp]);
 
   return <span className="text-xs text-slate-400 font-medium">{timeStr}</span>;
@@ -124,7 +142,7 @@ export default function InsightCard({
                 : 'border-slate-300 text-slate-600 hover:bg-slate-50'
             }`}
           >
-            {insight.pinned ? 'Pinned' : 'Pin'}
+            {insight.pinned ? '⭐ Pinned' : '⭐ Pin'}
           </button>
 
           {/* Delete Action */}
@@ -133,7 +151,7 @@ export default function InsightCard({
             className="text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors font-medium"
             aria-label="Delete insight"
           >
-            Delete
+            🗑️ Delete
           </button>
         </div>
       </div>

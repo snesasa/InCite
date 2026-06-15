@@ -199,15 +199,55 @@ export async function exportVault(): Promise<string> {
 }
 
 export async function importVault(json: string): Promise<number> {
-  const parsed = JSON.parse(json);
-  const insights: Insight[] = parsed.insights ?? [];
-  const collections: Collection[] = parsed.collections ?? [];
+  let parsed: any;
+  try {
+    parsed = JSON.parse(json);
+  } catch (err) {
+    throw new Error('Invalid JSON format');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid backup file format');
+  }
+
+  const insights: any[] = parsed.insights ?? [];
+  const collections: any[] = parsed.collections ?? [];
+
+  if (!Array.isArray(insights) || !Array.isArray(collections)) {
+    throw new Error('Invalid backup data structure');
+  }
+
+  // Validate collections
+  for (const coll of collections) {
+    if (!coll || typeof coll.id !== 'string' || typeof coll.name !== 'string') {
+      throw new Error('Corrupted collection data in backup');
+    }
+  }
+
+  // Validate insights
+  for (const insight of insights) {
+    if (
+      !insight ||
+      typeof insight.title !== 'string' ||
+      typeof insight.highlightText !== 'string' ||
+      typeof insight.collectionId !== 'string' ||
+      typeof insight.conversationId !== 'string' ||
+      typeof insight.messageId !== 'string'
+    ) {
+      throw new Error('Corrupted insight data in backup');
+    }
+  }
 
   // Import collections first
   const existingColls = await db.collections.toArray();
   for (const coll of collections) {
-    if (!existingColls.some(c => c.id === coll.id || c.name.toLowerCase() === coll.name.toLowerCase())) {
-      await db.collections.add(coll);
+    const cleanColl: Collection = {
+      id: coll.id,
+      name: coll.name,
+      createdAt: typeof coll.createdAt === 'string' ? coll.createdAt : new Date().toISOString()
+    };
+    if (!existingColls.some(c => c.id === cleanColl.id || c.name.toLowerCase() === cleanColl.name.toLowerCase())) {
+      await db.collections.add(cleanColl);
     }
   }
 
@@ -216,20 +256,93 @@ export async function importVault(json: string): Promise<number> {
   const currentColls = await db.collections.toArray();
   for (const insight of insights) {
     const hasCollection = currentColls.some(c => c.id === insight.collectionId);
+    
     const cleanInsight: Insight = {
-      ...insight,
-      collectionId: hasCollection ? insight.collectionId : 'my-insights'
+      id: insight.id,
+      title: insight.title.trim() || 'Untitled Insight',
+      highlightText: insight.highlightText,
+      contextSnippet: typeof insight.contextSnippet === 'string' ? insight.contextSnippet : '',
+      collectionId: hasCollection ? insight.collectionId : 'my-insights',
+      conversationId: insight.conversationId,
+      conversationTitle: typeof insight.conversationTitle === 'string' ? insight.conversationTitle : 'Untitled conversation',
+      messageId: insight.messageId,
+      createdAt: typeof insight.createdAt === 'string' && !isNaN(Date.parse(insight.createdAt)) 
+        ? insight.createdAt 
+        : new Date().toISOString(),
+      pinned: Boolean(insight.pinned),
+      selectionId: insight.selectionId,
+      domPath: insight.domPath,
+      startOffset: insight.startOffset,
+      endOffset: insight.endOffset,
+      pageUrl: insight.pageUrl
     };
 
-    if (insight.id) {
-      const existing = await db.insights.get(insight.id);
+    if (cleanInsight.id) {
+      const existing = await db.insights.get(cleanInsight.id);
       if (existing) {
         cleanInsight.id = `ins_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       }
+    } else {
+      cleanInsight.id = `ins_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     }
 
     await db.insights.add(cleanInsight);
     count++;
   }
   return count;
+}
+
+export async function healDatabase(): Promise<void> {
+  try {
+    // 1. Ensure default collection exists
+    const defaultColl = await db.collections.get('my-insights');
+    if (!defaultColl) {
+      await db.collections.add({
+        id: 'my-insights',
+        name: 'My Insights',
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    const collections = await db.collections.toArray();
+    const collectionIds = new Set(collections.map(c => c.id));
+    const insights = await db.insights.toArray();
+
+    for (const insight of insights) {
+      if (!insight.id) continue;
+
+      let needsUpdate = false;
+      const updates: Partial<Insight> = {};
+
+      // Check for broken collection reference
+      if (!collectionIds.has(insight.collectionId)) {
+        updates.collectionId = 'my-insights';
+        needsUpdate = true;
+      }
+
+      // Check for missing conversation reference
+      if (!insight.conversationId) {
+        updates.conversationId = 'unsaved';
+        needsUpdate = true;
+      }
+
+      if (!insight.conversationTitle) {
+        updates.conversationTitle = 'Untitled conversation';
+        needsUpdate = true;
+      }
+
+      // Check for invalid timestamps
+      if (!insight.createdAt || isNaN(Date.parse(insight.createdAt))) {
+        updates.createdAt = new Date().toISOString();
+        needsUpdate = true;
+      }
+
+      if (needsUpdate) {
+        await db.insights.update(insight.id, updates);
+        console.log(`[InsightVault] Healed database record for insight ${insight.id}`);
+      }
+    }
+  } catch (err) {
+    console.error('[InsightVault] Database healing failed:', err);
+  }
 }
