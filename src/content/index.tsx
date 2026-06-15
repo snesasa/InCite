@@ -88,6 +88,9 @@ interface LocalHighlight {
   messageId: string;
   contextBefore?: string;
   contextAfter?: string;
+  previousParagraph?: string;
+  highlightedParagraph?: string;
+  nextParagraph?: string;
 }
 
 async function getLocalHighlights(conversationId: string): Promise<LocalHighlight[]> {
@@ -559,6 +562,170 @@ function getSurroundingContext(range: Range, root: HTMLElement, contextLength = 
     console.error('[InsightVault] Failed to get surrounding context:', err);
     return { before: '', after: '' };
   }
+}
+
+// Helper to find the nearest paragraph-like element parent
+function getParagraphAncestor(node: Node, root: HTMLElement): HTMLElement | null {
+  let current: Node | null = node;
+  const paragraphTags = new Set(['P', 'LI', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+  
+  while (current && current !== root) {
+    if (current.nodeType === Node.ELEMENT_NODE) {
+      const el = current as HTMLElement;
+      if (paragraphTags.has(el.tagName)) {
+        return el;
+      }
+      if (el.tagName === 'DIV' && !el.classList.contains('markdown')) {
+        const hasBlockChildren = el.querySelector('p, li, blockquote, pre, h1, h2, h3, h4, h5, h6');
+        if (!hasBlockChildren) {
+          return el;
+        }
+      }
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
+
+// Helper to traverse and find the previous or next block-like element containing text
+function findSiblingBlock(el: HTMLElement, direction: 'prev' | 'next', root: HTMLElement): HTMLElement | null {
+  const paragraphTags = new Set(['P', 'LI', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+  
+  const isValidBlock = (node: Element): node is HTMLElement => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const htmlEl = node as HTMLElement;
+    if (!paragraphTags.has(htmlEl.tagName)) {
+      if (htmlEl.tagName === 'DIV' && !htmlEl.classList.contains('markdown')) {
+        const hasBlockChildren = htmlEl.querySelector('p, li, blockquote, pre, h1, h2, h3, h4, h5, h6');
+        if (hasBlockChildren) return false;
+      } else {
+        return false;
+      }
+    }
+    const text = (htmlEl.innerText || htmlEl.textContent || '').trim();
+    return text.length > 0;
+  };
+
+  // 1. Direct siblings
+  let sibling = direction === 'prev' ? el.previousElementSibling : el.nextElementSibling;
+  while (sibling) {
+    if (isValidBlock(sibling)) {
+      return sibling as HTMLElement;
+    }
+    if (sibling.tagName === 'UL' || sibling.tagName === 'OL') {
+      const lis = sibling.querySelectorAll('li');
+      if (lis.length > 0) {
+        const li = direction === 'prev' ? lis[lis.length - 1] : lis[0];
+        if (isValidBlock(li)) return li;
+      }
+    }
+    sibling = direction === 'prev' ? sibling.previousElementSibling : sibling.nextElementSibling;
+  }
+
+  // 2. Parent's siblings
+  let parent = el.parentElement;
+  while (parent && parent !== root) {
+    let parentSibling = direction === 'prev' ? parent.previousElementSibling : parent.nextElementSibling;
+    while (parentSibling) {
+      if (isValidBlock(parentSibling)) {
+        return parentSibling as HTMLElement;
+      }
+      const queryBlocks = parentSibling.querySelectorAll('p, li, blockquote, pre, h1, h2, h3, h4, h5, h6');
+      if (queryBlocks.length > 0) {
+        const subBlock = direction === 'prev' ? queryBlocks[queryBlocks.length - 1] : queryBlocks[0];
+        if (isValidBlock(subBlock)) return subBlock as HTMLElement;
+      }
+      parentSibling = direction === 'prev' ? parentSibling.previousElementSibling : parentSibling.nextElementSibling;
+    }
+    parent = parent.parentElement;
+  }
+
+  // 3. Fallback to tree traversal
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    walker.currentNode = el;
+    let node: Node | null = el;
+    while ((node = direction === 'prev' ? walker.previousNode() : walker.nextNode())) {
+      const htmlNode = node as HTMLElement;
+      if (htmlNode !== el && isValidBlock(htmlNode)) {
+        if (!el.contains(htmlNode) && !htmlNode.contains(el)) {
+          return htmlNode;
+        }
+      }
+    }
+  } catch (walkerErr) {
+    console.error('[InsightVault] TreeWalker sibling lookup failed:', walkerErr);
+  }
+
+  return null;
+}
+
+// Scrape paragraph boundaries and support fallbacks
+function extractParagraphContext(range: Range, root: HTMLElement): {
+  previousParagraph: string;
+  highlightedParagraph: string;
+  nextParagraph: string;
+} {
+  let prevText = '';
+  let highlightedText = '';
+  let nextText = '';
+
+  try {
+    const startNode = range.startContainer;
+    let highlightedEl = getParagraphAncestor(startNode, root);
+    
+    if (!highlightedEl) {
+      highlightedEl = getParagraphAncestor(range.endContainer, root);
+    }
+    
+    if (!highlightedEl) {
+      highlightedEl = startNode.nodeType === Node.ELEMENT_NODE 
+        ? (startNode as HTMLElement) 
+        : startNode.parentElement;
+    }
+
+    if (highlightedEl && highlightedEl !== root) {
+      highlightedText = highlightedEl.innerText || highlightedEl.textContent || '';
+      
+      let prevEl = findSiblingBlock(highlightedEl, 'prev', root);
+      if (prevEl) {
+        prevText = prevEl.innerText || prevEl.textContent || '';
+      }
+      
+      let nextEl = findSiblingBlock(highlightedEl, 'next', root);
+      if (nextEl) {
+        nextText = nextEl.innerText || nextEl.textContent || '';
+      }
+    }
+  } catch (err) {
+    console.error('[InsightVault] Paragraph context extraction error:', err);
+  }
+
+  // Fallback 1: use selection text if element text was empty
+  if (!highlightedText.trim()) {
+    highlightedText = range.toString().trim();
+  }
+
+  // Fallback 2: if previous/next are empty, generate snippet fallback
+  if (!prevText.trim() || !nextText.trim()) {
+    try {
+      const surrounding = getSurroundingContext(range, root, 150);
+      if (!prevText.trim()) {
+        prevText = surrounding.before.trim() ? '...' + surrounding.before.trim() : '';
+      }
+      if (!nextText.trim()) {
+        nextText = surrounding.after.trim() ? surrounding.after.trim() + '...' : '';
+      }
+    } catch (fallbackErr) {
+      console.error('[InsightVault] Fallback text snippet generation error:', fallbackErr);
+    }
+  }
+
+  return {
+    previousParagraph: prevText.trim(),
+    highlightedParagraph: highlightedText.trim(),
+    nextParagraph: nextText.trim()
+  };
 }
 
 // Helper to highlight a DOM range using spans
@@ -1498,6 +1665,18 @@ class SelectionMenu {
       console.error('[InsightVault] Failed to get surrounding context:', err);
     }
 
+    let previousParagraph = '';
+    let highlightedParagraph = '';
+    let nextParagraph = '';
+    try {
+      const paragraphs = extractParagraphContext(this.currentRange, parentEl);
+      previousParagraph = paragraphs.previousParagraph;
+      highlightedParagraph = paragraphs.highlightedParagraph;
+      nextParagraph = paragraphs.nextParagraph;
+    } catch (err) {
+      console.error('[InsightVault] Failed to extract paragraph context:', err);
+    }
+
     const selectionObj = {
       id: uniqueSelectionId,
       text: this.selectedText,
@@ -1508,7 +1687,10 @@ class SelectionMenu {
       endOffset,
       messageId: this.messageId,
       contextBefore,
-      contextAfter
+      contextAfter,
+      previousParagraph,
+      highlightedParagraph,
+      nextParagraph
     };
 
     try {
@@ -1542,7 +1724,10 @@ class SelectionMenu {
           endOffset,
           pageUrl,
           contextBefore,
-          contextAfter
+          contextAfter,
+          previousParagraph,
+          highlightedParagraph,
+          nextParagraph
         };
 
         const insightId = await saveInsightViaBackground(newInsight);

@@ -51,6 +51,7 @@ interface InsightCardProps {
   insight: Insight;
   collections: Collection[];
   onOpenContext: (insight: Insight) => void;
+  onViewContext: (insight: Insight) => void;
   onDelete: (id: string) => void;
   onTogglePin: (id: string, pinned: boolean) => void;
   onMoveCollection: (id: string, collectionId: string) => void;
@@ -60,6 +61,7 @@ export default function InsightCard({
   insight,
   collections,
   onOpenContext,
+  onViewContext,
   onDelete,
   onTogglePin,
   onMoveCollection,
@@ -114,45 +116,57 @@ export default function InsightCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Take Me There Action */}
-          {(!insight.conversationId || insight.conversationId === 'unsaved' || insight.conversationId === 'init') ? (
+        <div className="flex flex-col gap-2">
+          {/* Row 1: Context Actions */}
+          <div className="flex items-center gap-2">
+            {(!insight.conversationId || insight.conversationId === 'unsaved' || insight.conversationId === 'init') ? (
+              <button
+                className="flex-1 text-xs px-3 py-2 rounded-lg bg-slate-100 text-slate-400 font-semibold cursor-not-allowed text-center"
+                disabled
+                title="Saved in an unsaved chat. Open that chat in ChatGPT to automatically link it."
+              >
+                📍 Take Me There
+              </button>
+            ) : (
+              <button
+                onClick={() => onOpenContext(insight)}
+                className="flex-1 text-xs px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-sm transition-colors text-center"
+              >
+                📍 Take Me There
+              </button>
+            )}
+            
             <button
-              className="flex-1 text-xs px-3 py-2 rounded-lg bg-slate-100 text-slate-400 font-semibold cursor-not-allowed text-center"
-              disabled
-              title="Saved in an unsaved chat. Open that chat in ChatGPT to automatically link it."
+              onClick={() => onViewContext(insight)}
+              className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition-colors text-center"
             >
-              Context Unsaved
+              📖 View Context
             </button>
-          ) : (
-            <button
-              onClick={() => onOpenContext(insight)}
-              className="flex-1 text-xs px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-sm transition-colors text-center"
-            >
-              Take Me There
-            </button>
-          )}
-          
-          {/* Pin/Unpin Action */}
-          <button
-            onClick={() => insight.id && onTogglePin(insight.id, !insight.pinned)}
-            className={`text-xs px-3 py-2 rounded-lg border font-semibold transition-colors ${
-              insight.pinned
-                ? 'border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100'
-                : 'border-slate-300 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {insight.pinned ? '⭐ Pinned' : '⭐ Pin'}
-          </button>
+          </div>
 
-          {/* Delete Action */}
-          <button
-            onClick={() => insight.id && onDelete(insight.id)}
-            className="text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors font-medium"
-            aria-label="Delete insight"
-          >
-            🗑️ Delete
-          </button>
+          {/* Row 2: Secondary Actions */}
+          <div className="flex items-center gap-2">
+            {/* Pin/Unpin Action */}
+            <button
+              onClick={() => insight.id && onTogglePin(insight.id, !insight.pinned)}
+              className={`flex-1 text-xs px-3 py-2 rounded-lg border font-semibold transition-colors text-center ${
+                insight.pinned
+                  ? 'border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100'
+                  : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {insight.pinned ? '⭐ Pinned' : '⭐ Pin'}
+            </button>
+
+            {/* Delete Action */}
+            <button
+              onClick={() => insight.id && onDelete(insight.id)}
+              className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors font-medium text-center"
+              aria-label="Delete insight"
+            >
+              🗑️ Delete
+            </button>
+          </div>
         </div>
       </div>
     </div>

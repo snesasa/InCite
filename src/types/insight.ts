@@ -22,6 +22,9 @@ export interface Insight {
   pageUrl?: string;
   contextBefore?: string;
   contextAfter?: string;
+  previousParagraph?: string;
+  highlightedParagraph?: string;
+  nextParagraph?: string;
 }
 
 export type SaveMode = 'highlight' | 'bookmark' | 'both';

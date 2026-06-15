@@ -69,6 +69,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [inputError, setInputError] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [viewingContextInsight, setViewingContextInsight] = useState<Insight | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -162,7 +163,14 @@ export default function App() {
         const convoMatch = i.conversationTitle.toLowerCase().includes(q);
         const coll = collections.find(c => c.id === i.collectionId);
         const collMatch = coll ? coll.name.toLowerCase().includes(q) : false;
-        return titleMatch || textMatch || convoMatch || collMatch;
+        
+        // Context/Paragraph matching
+        const contextMatch = 
+          (i.previousParagraph || i.contextBefore || '').toLowerCase().includes(q) ||
+          (i.highlightedParagraph || '').toLowerCase().includes(q) ||
+          (i.nextParagraph || i.contextAfter || '').toLowerCase().includes(q);
+          
+        return titleMatch || textMatch || convoMatch || collMatch || contextMatch;
       });
 
       // Sort: pinned first, then by date descending
@@ -183,7 +191,10 @@ export default function App() {
         const lq = localQuery.toLowerCase().trim();
         filtered = filtered.filter(
           i => i.title.toLowerCase().includes(lq) ||
-               i.highlightText.toLowerCase().includes(lq)
+               i.highlightText.toLowerCase().includes(lq) ||
+               (i.previousParagraph || i.contextBefore || '').toLowerCase().includes(lq) ||
+               (i.highlightedParagraph || '').toLowerCase().includes(lq) ||
+               (i.nextParagraph || i.contextAfter || '').toLowerCase().includes(lq)
         );
       }
     } else if (activeView.type === 'pinned') {
@@ -714,6 +725,7 @@ export default function App() {
                   insight={insight}
                   collections={collections}
                   onOpenContext={handleOpenContext}
+                  onViewContext={setViewingContextInsight}
                   onDelete={handleDeleteInsight}
                   onTogglePin={handleTogglePin}
                   onMoveCollection={handleMoveCollection}
@@ -756,6 +768,92 @@ export default function App() {
                 Delete Folder
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Context Modal */}
+      {viewingContextInsight && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 border border-slate-100 flex flex-col gap-4.5 max-h-[85vh] overflow-hidden animate-scale-up">
+            
+            {/* Header */}
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2 text-teal-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Context Preview</h3>
+              </div>
+              <button
+                onClick={() => setViewingContextInsight(null)}
+                className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+                aria-label="Close modal"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Scrollable Context Area */}
+            <div className="flex-1 overflow-y-auto flex flex-col gap-4 py-1.5 pr-0.5">
+              
+              {/* Previous Context */}
+              <div className="flex flex-col gap-1">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Previous Context</span>
+                <div className="text-xs text-slate-500 leading-relaxed bg-slate-50/50 p-3 rounded-lg border border-slate-100/50 italic">
+                  {viewingContextInsight.previousParagraph || viewingContextInsight.contextBefore || 'No preceding paragraph captured.'}
+                </div>
+              </div>
+
+              {/* Highlighted Insight */}
+              <div className="flex flex-col gap-1">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-teal-600">✨ Highlighted Insight</span>
+                <div className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/50 border-l-4 border-teal-500 p-3.5 rounded-r-xl shadow-md ring-1 ring-teal-500/10 hover:shadow-lg transition-shadow duration-200">
+                  {viewingContextInsight.highlightedParagraph || viewingContextInsight.highlightText}
+                </div>
+              </div>
+
+              {/* Following Context */}
+              <div className="flex flex-col gap-1">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Following Context</span>
+                <div className="text-xs text-slate-500 leading-relaxed bg-slate-50/50 p-3 rounded-lg border border-slate-100/50 italic">
+                  {viewingContextInsight.nextParagraph || viewingContextInsight.contextAfter || 'No following paragraph captured.'}
+                </div>
+              </div>
+              
+            </div>
+
+            {/* Actions Footer */}
+            <div className="flex items-center gap-3 pt-2.5 border-t border-slate-100">
+              {(!viewingContextInsight.conversationId || viewingContextInsight.conversationId === 'unsaved' || viewingContextInsight.conversationId === 'init') ? (
+                <button
+                  className="flex-1 text-xs font-semibold px-4 py-2 bg-slate-100 text-slate-400 rounded-lg cursor-not-allowed text-center"
+                  disabled
+                  title="Saved in an unsaved chat. Open that chat in ChatGPT to automatically link it."
+                >
+                  📍 Take Me There
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setViewingContextInsight(null);
+                    handleOpenContext(viewingContextInsight);
+                  }}
+                  className="flex-1 text-xs font-semibold px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition-colors shadow-sm text-center"
+                >
+                  📍 Take Me There
+                </button>
+              )}
+              <button
+                onClick={() => setViewingContextInsight(null)}
+                className="flex-1 text-xs font-semibold px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors text-center"
+              >
+                Close
+              </button>
+            </div>
+            
           </div>
         </div>
       )}
