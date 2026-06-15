@@ -13,10 +13,10 @@ console.log('[InsightVault] Content script loaded');
 // Helper to check if the extension context is still active/valid
 function isContextValid(): boolean {
   try {
-    return typeof chrome !== 'undefined' && 
-           chrome.runtime !== undefined && 
-           chrome.runtime.id !== undefined && 
-           chrome.storage !== undefined;
+    return typeof chrome !== 'undefined' &&
+      chrome.runtime !== undefined &&
+      chrome.runtime.id !== undefined &&
+      chrome.storage !== undefined;
   } catch (e) {
     return false;
   }
@@ -169,7 +169,7 @@ function deserializeRange(messageEl: HTMLElement, domPath: string, startOffset: 
     const startContainer = getNodeFromRelativeDOMPath(messageEl, startPath);
     const endContainer = getNodeFromRelativeDOMPath(messageEl, endPath);
     if (!startContainer || !endContainer) return null;
-    
+
     const range = document.createRange();
     range.setStart(startContainer, startOffset);
     range.setEnd(endContainer, endOffset);
@@ -196,7 +196,7 @@ function findTextRange(root: HTMLElement, searchText: string): Range | null {
 
   const textNodes: { node: Text; start: number; end: number }[] = [];
   let fullText = '';
-  
+
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node: Node | null;
   while ((node = walker.nextNode())) {
@@ -217,7 +217,7 @@ function findTextRange(root: HTMLElement, searchText: string): Range | null {
   // Build the clean mapping translation table for fullText
   let cleanedFullText = '';
   const indexMap: number[] = [];
-  
+
   let i = 0;
   while (i < fullText.length) {
     const char = fullText[i];
@@ -230,7 +230,7 @@ function findTextRange(root: HTMLElement, searchText: string): Range | null {
       }
       continue;
     }
-    
+
     let cleanChar = char;
     if (char === '\u201c' || char === '\u201d') {
       cleanChar = '"';
@@ -239,7 +239,7 @@ function findTextRange(root: HTMLElement, searchText: string): Range | null {
     } else if (char === '\u00a0') {
       cleanChar = ' ';
     }
-    
+
     cleanedFullText += cleanChar.toLowerCase();
     indexMap.push(i);
     i++;
@@ -316,7 +316,7 @@ function highlightRange(range: Range, selectionId: string, isTemporaryGlow = fal
   const startContainer = range.startContainer;
   const endContainer = range.endContainer;
   const textNodes: Text[] = [];
-  
+
   function collectTextNodes(node: Node) {
     if (node.nodeType === Node.TEXT_NODE) {
       textNodes.push(node as Text);
@@ -349,7 +349,7 @@ function highlightRange(range: Range, selectionId: string, isTemporaryGlow = fal
   for (let i = 0; i < selectedTextNodes.length; i++) {
     const node = selectedTextNodes[i];
     const text = node.nodeValue || '';
-    
+
     let startIdx = 0;
     let endIdx = text.length;
 
@@ -629,7 +629,7 @@ class SelectionMenu {
         console.error('[InsightVault] Failed to migrate unsaved insights:', err);
       }
     }
-    
+
     this.conversationId = convoId;
 
     // Clear existing DOM highlights before reloading to keep synced
@@ -680,21 +680,21 @@ class SelectionMenu {
     try {
       const currentConvoId = getConversationId();
       const currentUrl = window.location.href;
-      
+
       const key = 'insightvault_pending_scroll';
       const res = await new Promise<any>((resolve) => {
         chrome.storage.local.get([key], (r) => resolve(r));
       });
-      
+
       const pending = res[key];
       if (!pending) return;
 
       let isMatch = false;
-      
+
       if (pending.conversationId && pending.conversationId !== 'unsaved' && currentConvoId !== 'unsaved') {
         isMatch = (currentConvoId.toLowerCase() === pending.conversationId.toLowerCase());
       }
-      
+
       if (!isMatch && pending.pageUrl) {
         try {
           const currentPath = new URL(currentUrl).pathname.replace(/\/$/, '').toLowerCase();
@@ -1113,7 +1113,7 @@ class SelectionMenu {
         chrome.runtime.sendMessage({
           type: 'INSIGHTVAULT_INSIGHT_SAVED',
           insightId,
-        }).catch(() => {});
+        }).catch(() => { });
 
         newInsight.id = insightId;
         this.bookmarkedInsights.push(newInsight);
@@ -1168,7 +1168,7 @@ class SelectionMenu {
 
     // Clear pending scroll static key
     if (isContextValid()) {
-      chrome.storage.local.remove(['insightvault_pending_scroll']).catch(() => {});
+      chrome.storage.local.remove(['insightvault_pending_scroll']).catch(() => { });
     }
 
     this.isGlowing = true;
@@ -1201,7 +1201,7 @@ class SelectionMenu {
     if (!messageEl) {
       console.log('[InsightVault] Falling back to full page text search for:', highlightText);
       resolvedRange = findTextRange(document.body, highlightText);
-      
+
       // If text not found, scroll up a few times to see if we can load it from older history
       if (!resolvedRange) {
         console.log('[InsightVault] Text not found. Scrolling up to load more history for text search...');
@@ -1220,7 +1220,7 @@ class SelectionMenu {
           const realMessageId = messageEl.getAttribute('data-message-id') || 'unknown';
           finalMessageId = realMessageId;
           console.log(`[InsightVault] Located message container dynamically. Real ID: ${realMessageId}`);
-          
+
           // Heal the old highlight's range and message ID coordinates in IndexedDB!
           if (realMessageId !== 'unknown' && isContextValid() && insightId) {
             try {
@@ -1264,7 +1264,7 @@ class SelectionMenu {
           const spans = highlightRange(resolvedRange, selectionId || 'temp_glow', isTemp);
           if (spans.length > 0) {
             spans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-            
+
             // Trigger active glow (restart animation using reflow)
             spans.forEach(span => {
               span.classList.remove('insightvault-glow-active');
@@ -1350,7 +1350,7 @@ class SelectionMenu {
               };
               if (!this.localHighlights.some(h => h.id === selectionId)) {
                 this.localHighlights.push(selectionObj);
-                saveLocalHighlight(this.conversationId, selectionObj).catch(() => {});
+                saveLocalHighlight(this.conversationId, selectionObj).catch(() => { });
               }
             } catch (e) {
               console.error('[InsightVault] Failed to register local highlight from scroll:', e);
