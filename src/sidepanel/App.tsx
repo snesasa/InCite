@@ -75,6 +75,7 @@ export default function App() {
   const [isHeaderDropdownOpen, setIsHeaderDropdownOpen] = useState(false);
   const [isHeaderExportDropdownOpen, setIsHeaderExportDropdownOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -910,13 +911,29 @@ export default function App() {
   return (
     <div className="flex h-screen bg-slate-50 text-slate-800 font-sans relative overflow-hidden">
       {/* Sidebar Navigation */}
-      <div className="w-64 flex-shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between h-full">
+      <div 
+        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 ${
+          isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-64'
+        }`}
+        style={{ overflow: 'hidden' }}
+      >
         {/* Top Navigation */}
-        <div className="flex-1 overflow-y-auto py-5 flex flex-col gap-5">
+        <div className="flex-grow overflow-y-auto py-5 flex flex-col gap-5">
           {/* Logo & Header */}
-          <div className="px-5 flex items-center gap-2.5">
-            <img src="icons/icon48.png" className="w-7 h-7 object-contain" alt="InsightVault Logo" />
-            <h1 className="text-base font-bold text-slate-900 tracking-tight">InsightVault</h1>
+          <div className="px-5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="icons/icon48.png" className="w-7 h-7 flex-shrink-0 object-contain" alt="InsightVault Logo" />
+              <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">InsightVault</h1>
+            </div>
+            <button
+              onClick={() => setIsSidebarCollapsed(true)}
+              className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none focus:ring-1 focus:ring-teal-500 flex-shrink-0"
+              title="Collapse Sidebar"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
           </div>
 
           {/* Search Field */}
@@ -1112,6 +1129,17 @@ export default function App() {
         {/* Header Section */}
         <div className="px-6 py-4.5 bg-white border-b border-slate-200 flex flex-col gap-3 relative z-30">
           <div className="flex items-center justify-between gap-4">
+            {isSidebarCollapsed && (
+              <button
+                onClick={() => setIsSidebarCollapsed(false)}
+                className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-500 hover:text-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 flex-shrink-0 animate-fade-in"
+                title="Expand Sidebar"
+              >
+                <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+            )}
             {/* Title / Action headers */}
             <div className="flex-grow min-w-0">
               {globalQuery.trim() !== '' ? (
