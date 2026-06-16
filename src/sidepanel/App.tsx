@@ -13,6 +13,7 @@ import {
 } from '../lib/db';
 import type { Insight, Collection } from '../types/insight';
 import InsightCard from './InsightCard';
+import { jsPDF } from 'jspdf';
 
 // Clean SVG Icons for a premium feel
 const SearchIcon = () => (
@@ -72,6 +73,7 @@ export default function App() {
   const [viewingContextInsight, setViewingContextInsight] = useState<Insight | null>(null);
   const [editingInsight, setEditingInsight] = useState<Insight | null>(null);
   const [isHeaderDropdownOpen, setIsHeaderDropdownOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -422,183 +424,186 @@ export default function App() {
     }
   }
 
-  function escapeHTML(str: string) {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+  function downloadFile(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    if (typeof chrome !== 'undefined' && chrome.downloads && chrome.downloads.download) {
+      chrome.downloads.download({
+        url: url,
+        filename: filename,
+        conflictAction: 'uniquify'
+      }, () => {
+        URL.revokeObjectURL(url);
+      });
+    } else {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 100);
+    }
   }
 
-  function generatePDFHTML(title: string, insightsToExport: Insight[]) {
-    const formattedDate = new Date().toLocaleDateString(undefined, { 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
+  function generatePDF(viewName: string, insightsToExport: Insight[]) {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
     });
 
-    const cardsHTML = insightsToExport.map((insight) => {
-      const sourceText = insight.conversationTitle 
-        ? `Saved from Chat: ${insight.conversationTitle} • ${new Date(insight.createdAt).toLocaleDateString()}`
-        : `Saved on ${new Date(insight.createdAt).toLocaleDateString()}`;
+    const margin = 20;
+    const pageWidth = 210;
+    const pageHeight = 297;
+    const maxLineWidth = pageWidth - 2 * margin; // 170mm
 
-      const notesHTML = insight.notes && insight.notes.trim() !== ''
-        ? `
-          <div style="margin-bottom: 16px;">
-            <span class="section-label notes-label">My Notes</span>
-            <div class="notes-content">${escapeHTML(insight.notes)}</div>
-          </div>
-        `
-        : '';
+    const formattedDate = new Date().toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
 
-      const highlightHTML = `
-        <div>
-          <span class="section-label highlight-label">Highlighted Insight</span>
-          <div class="highlight-content">${escapeHTML(insight.highlightedParagraph || insight.highlightText)}</div>
-        </div>
-      `;
+    // Helper to print callout box and return new y position
+    function drawCalloutBox(
+      label: string,
+      text: string,
+      startY: number,
+      isNotes: boolean
+    ): number {
+      const labelColor = isNotes ? [180, 83, 9] : [15, 118, 110]; // #b45309 vs #0f766e
+      const borderColor = isNotes ? [217, 119, 6] : [13, 148, 136]; // #d97706 vs #0d9488
+      const fillColor = isNotes ? [255, 251, 235] : [240, 253, 250]; // #fffbeb vs #f0fdfa
 
-      return `
-        <div class="insight-card">
-          <h3 class="insight-title">${escapeHTML(insight.title)}</h3>
-          <div class="insight-source">${escapeHTML(sourceText)}</div>
-          ${notesHTML}
-          ${highlightHTML}
-        </div>
-      `;
-    }).join('');
+      const innerWidth = maxLineWidth - 8; // 162mm
+      const textLines = doc.splitTextToSize(text, innerWidth);
+      const textHeight = textLines.length * 5; // size 10, line height 5
+      
+      const boxHeight = 4 + 2 + textHeight + 8;
 
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${escapeHTML(title)} - Study Notes</title>
-          <meta charset="utf-8">
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-            * {
-              box-sizing: border-box;
-            }
-            body {
-              font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-              color: #1e293b;
-              background-color: #f8fafc;
-              padding: 40px;
-              max-width: 800px;
-              margin: 0 auto;
-              line-height: 1.5;
-            }
-            .header {
-              border-bottom: 2px solid #e2e8f0;
-              padding-bottom: 16px;
-              margin-bottom: 28px;
-            }
-            .header-title {
-              font-size: 24px;
-              font-weight: 800;
-              color: #0f172a;
-              margin: 0 0 8px 0;
-            }
-            .header-meta {
-              font-size: 13px;
-              color: #64748b;
-              margin: 0;
-              display: flex;
-              justify-content: space-between;
-              font-weight: 500;
-            }
-            .insight-card {
-              border: 1px solid #e2e8f0;
-              border-radius: 12px;
-              padding: 24px;
-              margin-bottom: 24px;
-              page-break-inside: avoid;
-              background-color: #ffffff;
-              box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-            }
-            .insight-title {
-              font-size: 16px;
-              font-weight: 700;
-              color: #0f172a;
-              margin: 0 0 6px 0;
-            }
-            .insight-source {
-              font-size: 11px;
-              color: #94a3b8;
-              margin: 0 0 16px 0;
-              font-weight: 500;
-            }
-            .section-label {
-              font-size: 10px;
-              font-weight: 700;
-              text-transform: uppercase;
-              letter-spacing: 0.05em;
-              margin-bottom: 6px;
-              display: block;
-            }
-            .notes-label {
-              color: #b45309;
-            }
-            .notes-content {
-              background-color: #fffbeb;
-              border: 1px solid #fef3c7;
-              border-left: 4px solid #d97706;
-              border-radius: 8px;
-              padding: 14px 18px;
-              font-size: 13px;
-              color: #334155;
-              line-height: 1.6;
-              white-space: pre-wrap;
-            }
-            .highlight-label {
-              color: #0f766e;
-            }
-            .highlight-content {
-              background-color: #f0fdfa;
-              border: 1px solid #ccfbf1;
-              border-left: 4px solid #0d9488;
-              border-radius: 8px;
-              padding: 14px 18px;
-              font-size: 13px;
-              font-weight: 500;
-              color: #0f172a;
-              line-height: 1.6;
-            }
-            @media print {
-              body {
-                background-color: #ffffff;
-                padding: 20px 0;
-              }
-              .insight-card {
-                box-shadow: none;
-                border: 1px solid #cbd5e1;
-              }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h1 class="header-title">${escapeHTML(title)}</h1>
-            <div class="header-meta">
-              <span>InsightVault Study Notes</span>
-              <span>Exported: ${escapeHTML(formattedDate)} • ${insightsToExport.length} insight${insightsToExport.length === 1 ? '' : 's'}</span>
-            </div>
-          </div>
-          <div class="cards-container">
-            ${cardsHTML}
-          </div>
-          <script>
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-                window.close();
-              }, 400);
-            };
-          </script>
-        </body>
-      </html>
-    `;
+      let y = startY;
+      if (y + boxHeight > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+
+      // Draw filled background rect
+      doc.setFillColor(fillColor[0], fillColor[1], fillColor[2]);
+      doc.rect(margin, y, maxLineWidth, boxHeight, 'F');
+
+      // Draw border-left (thick accent line)
+      doc.setFillColor(borderColor[0], borderColor[1], borderColor[2]);
+      doc.rect(margin, y, 1.2, boxHeight, 'F');
+
+      // Draw label
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(labelColor[0], labelColor[1], labelColor[2]);
+      doc.text(label, margin + 4, y + 6);
+
+      // Draw text content
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59); // #1e293b
+      let textY = y + 12;
+      for (let i = 0; i < textLines.length; i++) {
+        doc.text(textLines[i], margin + 4, textY);
+        textY += 5;
+      }
+
+      return y + boxHeight;
+    }
+
+    // 1. Draw Page Header (Collection Info)
+    let y = margin;
+
+    // Draw Collection Name / Title
+    doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(15, 23, 42); // #0f172a
+    const headerTitleLines = doc.splitTextToSize(viewName.toUpperCase(), maxLineWidth);
+    for (let i = 0; i < headerTitleLines.length; i++) {
+      doc.text(headerTitleLines[i], margin, y + 5);
+      y += 7;
+    }
+    y += 2;
+
+    // Draw Subtitle / Meta
+    doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139); // #64748b
+    doc.text('INSIGHTVAULT STUDY NOTES', margin, y + 3);
+
+    // Draw Date and Count (Right aligned)
+    doc.setFont('Helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(148, 163, 184); // #94a3b8
+    const metaStr = `Exported: ${formattedDate} • ${insightsToExport.length} insight${insightsToExport.length === 1 ? '' : 's'}`;
+    doc.text(metaStr, pageWidth - margin - doc.getTextWidth(metaStr), y + 3);
+    y += 7;
+
+    // Draw Header Separator Line
+    doc.setDrawColor(226, 232, 240); // #e2e8f0
+    doc.setLineWidth(0.5);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 10;
+
+    // 2. Draw Insight Cards
+    insightsToExport.forEach((insight, index) => {
+      const titleText = `${index + 1}. ${insight.title}`;
+      const sourceText = insight.conversationTitle
+        ? `Source: ${insight.conversationTitle} • Saved: ${new Date(insight.createdAt).toLocaleDateString()}`
+        : `Saved: ${new Date(insight.createdAt).toLocaleDateString()}`;
+
+      const titleLines = doc.splitTextToSize(titleText, maxLineWidth);
+      const titleHeight = titleLines.length * 6;
+
+      const sourceLines = doc.splitTextToSize(sourceText, maxLineWidth);
+      const sourceHeight = sourceLines.length * 4;
+
+      // Check if we need a new page for the start of this insight (avoid orphaned titles)
+      if (y + titleHeight + sourceHeight + 15 > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+
+      // Draw Title
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(15, 23, 42); // #0f172a
+      for (let i = 0; i < titleLines.length; i++) {
+        doc.text(titleLines[i], margin, y + 5);
+        y += 6;
+      }
+      y += 2;
+
+      // Draw Source / Context
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(148, 163, 184); // #94a3b8
+      for (let i = 0; i < sourceLines.length; i++) {
+        doc.text(sourceLines[i], margin, y + 3);
+        y += 4;
+      }
+      y += 4; // space before callouts
+
+      // Draw Notes Callout if present
+      if (insight.notes && insight.notes.trim() !== '') {
+        y = drawCalloutBox('My Notes', insight.notes, y, true);
+        y += 5; // gap
+      }
+
+      // Draw Highlight Callout
+      const highlightText = insight.highlightedParagraph || insight.highlightText;
+      y = drawCalloutBox('Highlighted Insight', highlightText, y, false);
+
+      y += 12; // gap between cards
+    });
+
+    // Save/Download PDF file immediately
+    const cleanFilename = viewName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const pdfBlob = doc.output('blob');
+    downloadFile(pdfBlob, `study-notes-${cleanFilename || 'collection'}.pdf`);
   }
 
   function handleExportSingleStudyNotes(insight: Insight) {
@@ -614,27 +619,15 @@ export default function App() {
     content += '================================================\n';
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
     const filename = insight.title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
-    a.download = `study-note-${filename || 'insight'}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(blob, `study-note-${filename || 'insight'}.txt`);
   }
 
   function handleExportSinglePDF(insight: Insight) {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('Popup blocked! Please allow popups to export PDF.');
-      return;
-    }
-    const html = generatePDFHTML(insight.title, [insight]);
-    printWindow.document.write(html);
-    printWindow.document.close();
+    generatePDF(insight.title, [insight]);
   }
 
   function handleExportCollectionStudyNotes() {
@@ -659,9 +652,6 @@ export default function App() {
     });
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
     
     let viewName = 'vault';
     if (activeView.type === 'collection' && activeCollection) {
@@ -676,9 +666,7 @@ export default function App() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
-    a.download = `study-notes-${filename || 'collection'}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(blob, `study-notes-${filename || 'collection'}.txt`);
   }
 
   function handleExportCollectionPDF() {
@@ -694,14 +682,7 @@ export default function App() {
     } else if (activeView.type === 'recent') {
       viewName = 'Recent Insights';
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('Popup blocked! Please allow popups to export PDF.');
-      return;
-    }
-    const html = generatePDFHTML(viewName, displayedInsights);
-    printWindow.document.write(html);
-    printWindow.document.close();
+    generatePDF(viewName, displayedInsights);
   }
 
   function renderHeaderActions(canManage: boolean) {
@@ -716,27 +697,6 @@ export default function App() {
         >
           Export Study Notes (PDF)
         </button>
-
-        {/* Custom Collection Actions (Direct) */}
-        {canManage && activeCollection && (
-          <>
-            <button
-              onClick={() => {
-                setIsEditingCollectionName(true);
-                setEditedName(activeCollection.name);
-              }}
-              className="direct-rename-btn text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
-            >
-              Rename Folder
-            </button>
-            <button
-              onClick={handleDeleteCollectionClick}
-              className="direct-delete-btn text-xs font-semibold px-2.5 py-1.5 border border-slate-200 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-500 transition-colors"
-            >
-              Delete Folder
-            </button>
-          </>
-        )}
 
         {/* Overflow Menu Trigger (Three dots hamburger menu) */}
         <div className="relative">
@@ -756,6 +716,23 @@ export default function App() {
           </button>
           {isHeaderDropdownOpen && (
             <div className="absolute right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 w-48 z-40 flex flex-col text-left animate-menu">
+              {/* Dropdown: View Export Preview */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsHeaderDropdownOpen(false);
+                  setIsPreviewOpen(true);
+                }}
+                className="dropdown-export-preview-item px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 font-semibold transition-colors w-full text-left flex items-center gap-2"
+              >
+                <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                View Export Preview
+              </button>
+
               {/* Dropdown: Export Study Notes (PDF) */}
               <button
                 type="button"
@@ -835,12 +812,7 @@ export default function App() {
   async function handleExport() {
     const json = await exportVault();
     const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `insightvault-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(blob, `insightvault-export-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function handleImport() {
@@ -1317,6 +1289,126 @@ export default function App() {
               </button>
             </div>
             
+          </div>
+        </div>
+      )}
+
+      {/* View Export Preview Modal */}
+      {isPreviewOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-scale-up">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+              <div className="flex items-center gap-2 text-teal-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wide">Study Notes Export Preview</h3>
+              </div>
+              <button
+                onClick={() => setIsPreviewOpen(false)}
+                className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+                aria-label="Close preview"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Scrollable Document Content */}
+            <div className="flex-1 overflow-y-auto p-4 bg-slate-100/50">
+              {/* Sheet of Paper Container */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 max-w-xl mx-auto min-h-[500px] flex flex-col">
+                {/* Document Header */}
+                <div className="border-b-2 border-slate-200 pb-4 mb-6">
+                  <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight uppercase">
+                    {activeView.type === 'collection' && activeCollection 
+                      ? activeCollection.name 
+                      : activeView.type === 'pinned' 
+                      ? 'Pinned Insights' 
+                      : activeView.type === 'recent' 
+                      ? 'Recent Insights' 
+                      : 'Vault'}
+                  </h1>
+                  <div className="flex justify-between items-center text-xs text-slate-400 font-semibold mt-2">
+                    <span>INSIGHTVAULT STUDY NOTES</span>
+                    <span>
+                      Exported: {new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })} • {displayedInsights.length} insight{displayedInsights.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Document Body */}
+                <div className="flex flex-col gap-8 flex-1">
+                  {displayedInsights.length === 0 ? (
+                    <div className="text-center text-slate-400 py-10 italic text-sm">
+                      No study notes to display. Add some insights first!
+                    </div>
+                  ) : (
+                    displayedInsights.map((insight, idx) => (
+                      <div key={insight.id || idx} className="flex flex-col gap-3">
+                        {/* Title */}
+                        <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                          {idx + 1}. {insight.title}
+                        </h3>
+
+                        {/* Source */}
+                        <div className="text-xs text-slate-400 font-medium">
+                          Source: {insight.conversationTitle || 'ChatGPT Conversation'} • Saved: {new Date(insight.createdAt).toLocaleDateString()}
+                        </div>
+
+                        {/* Notes Section */}
+                        {insight.notes && insight.notes.trim() !== '' && (
+                          <div className="flex flex-col gap-1.5 mt-1">
+                            <span className="text-[9px] uppercase font-bold tracking-wider text-amber-700">My Notes</span>
+                            <div className="text-xs text-slate-700 bg-amber-50/60 border border-amber-100 border-l-4 border-l-amber-600 rounded-r-lg p-3 leading-relaxed whitespace-pre-wrap">
+                              {insight.notes}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Highlighted Insight */}
+                        <div className="flex flex-col gap-1.5 mt-1">
+                          <span className="text-[9px] uppercase font-bold tracking-wider text-teal-700">Highlighted Insight</span>
+                          <div className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold">
+                            {insight.highlightedParagraph || insight.highlightText}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+              <div className="text-xs text-slate-400 font-medium">
+                Note: PDF output is optimized for standard A4 printing.
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleExportCollectionPDF}
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-lg transition-colors shadow-sm"
+                >
+                  Export Study Notes (PDF)
+                </button>
+                <button
+                  onClick={handleExportCollectionStudyNotes}
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-lg transition-colors"
+                >
+                  Export Study Notes (TXT)
+                </button>
+                <button
+                  onClick={() => setIsPreviewOpen(false)}
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-lg transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

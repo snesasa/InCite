@@ -109,7 +109,7 @@ export default function InsightCard({
               </svg>
             </button>
             {isExportDropdownOpen && (
-              <div className="absolute right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-32 z-30 flex flex-col text-left">
+              <div className="absolute right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-48 z-30 flex flex-col text-left">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -119,7 +119,7 @@ export default function InsightCard({
                   }}
                   className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 font-medium transition-colors w-full text-left"
                 >
-                  Export as PDF
+                  Export Study Notes (PDF)
                 </button>
                 <button
                   type="button"
@@ -130,7 +130,7 @@ export default function InsightCard({
                   }}
                   className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 font-medium transition-colors w-full text-left"
                 >
-                  Export as TXT
+                  Export Study Notes (TXT)
                 </button>
               </div>
             )}
