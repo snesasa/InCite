@@ -422,6 +422,185 @@ export default function App() {
     }
   }
 
+  function escapeHTML(str: string) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function generatePDFHTML(title: string, insightsToExport: Insight[]) {
+    const formattedDate = new Date().toLocaleDateString(undefined, { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+
+    const cardsHTML = insightsToExport.map((insight) => {
+      const sourceText = insight.conversationTitle 
+        ? `Saved from Chat: ${insight.conversationTitle} • ${new Date(insight.createdAt).toLocaleDateString()}`
+        : `Saved on ${new Date(insight.createdAt).toLocaleDateString()}`;
+
+      const notesHTML = insight.notes && insight.notes.trim() !== ''
+        ? `
+          <div style="margin-bottom: 16px;">
+            <span class="section-label notes-label">My Notes</span>
+            <div class="notes-content">${escapeHTML(insight.notes)}</div>
+          </div>
+        `
+        : '';
+
+      const highlightHTML = `
+        <div>
+          <span class="section-label highlight-label">Highlighted Insight</span>
+          <div class="highlight-content">${escapeHTML(insight.highlightedParagraph || insight.highlightText)}</div>
+        </div>
+      `;
+
+      return `
+        <div class="insight-card">
+          <h3 class="insight-title">${escapeHTML(insight.title)}</h3>
+          <div class="insight-source">${escapeHTML(sourceText)}</div>
+          ${notesHTML}
+          ${highlightHTML}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${escapeHTML(title)} - Study Notes</title>
+          <meta charset="utf-8">
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+            * {
+              box-sizing: border-box;
+            }
+            body {
+              font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              color: #1e293b;
+              background-color: #f8fafc;
+              padding: 40px;
+              max-width: 800px;
+              margin: 0 auto;
+              line-height: 1.5;
+            }
+            .header {
+              border-bottom: 2px solid #e2e8f0;
+              padding-bottom: 16px;
+              margin-bottom: 28px;
+            }
+            .header-title {
+              font-size: 24px;
+              font-weight: 800;
+              color: #0f172a;
+              margin: 0 0 8px 0;
+            }
+            .header-meta {
+              font-size: 13px;
+              color: #64748b;
+              margin: 0;
+              display: flex;
+              justify-content: space-between;
+              font-weight: 500;
+            }
+            .insight-card {
+              border: 1px solid #e2e8f0;
+              border-radius: 12px;
+              padding: 24px;
+              margin-bottom: 24px;
+              page-break-inside: avoid;
+              background-color: #ffffff;
+              box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+            }
+            .insight-title {
+              font-size: 16px;
+              font-weight: 700;
+              color: #0f172a;
+              margin: 0 0 6px 0;
+            }
+            .insight-source {
+              font-size: 11px;
+              color: #94a3b8;
+              margin: 0 0 16px 0;
+              font-weight: 500;
+            }
+            .section-label {
+              font-size: 10px;
+              font-weight: 700;
+              text-transform: uppercase;
+              letter-spacing: 0.05em;
+              margin-bottom: 6px;
+              display: block;
+            }
+            .notes-label {
+              color: #b45309;
+            }
+            .notes-content {
+              background-color: #fffbeb;
+              border: 1px solid #fef3c7;
+              border-left: 4px solid #d97706;
+              border-radius: 8px;
+              padding: 14px 18px;
+              font-size: 13px;
+              color: #334155;
+              line-height: 1.6;
+              white-space: pre-wrap;
+            }
+            .highlight-label {
+              color: #0f766e;
+            }
+            .highlight-content {
+              background-color: #f0fdfa;
+              border: 1px solid #ccfbf1;
+              border-left: 4px solid #0d9488;
+              border-radius: 8px;
+              padding: 14px 18px;
+              font-size: 13px;
+              font-weight: 500;
+              color: #0f172a;
+              line-height: 1.6;
+            }
+            @media print {
+              body {
+                background-color: #ffffff;
+                padding: 20px 0;
+              }
+              .insight-card {
+                box-shadow: none;
+                border: 1px solid #cbd5e1;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1 class="header-title">${escapeHTML(title)}</h1>
+            <div class="header-meta">
+              <span>InsightVault Study Notes</span>
+              <span>Exported: ${escapeHTML(formattedDate)} • ${insightsToExport.length} insight${insightsToExport.length === 1 ? '' : 's'}</span>
+            </div>
+          </div>
+          <div class="cards-container">
+            ${cardsHTML}
+          </div>
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+                window.close();
+              }, 400);
+            };
+          </script>
+        </body>
+      </html>
+    `;
+  }
+
   function handleExportSingleStudyNotes(insight: Insight) {
     let content = '================================================\n';
     content += `${insight.title}\n\n`;
@@ -445,6 +624,17 @@ export default function App() {
     a.download = `study-note-${filename || 'insight'}.txt`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function handleExportSinglePDF(insight: Insight) {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('Popup blocked! Please allow popups to export PDF.');
+      return;
+    }
+    const html = generatePDFHTML(insight.title, [insight]);
+    printWindow.document.write(html);
+    printWindow.document.close();
   }
 
   function handleExportCollectionStudyNotes() {
@@ -491,17 +681,40 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
+  function handleExportCollectionPDF() {
+    if (displayedInsights.length === 0) {
+      showToast('No insights to export');
+      return;
+    }
+    let viewName = 'Vault';
+    if (activeView.type === 'collection' && activeCollection) {
+      viewName = activeCollection.name;
+    } else if (activeView.type === 'pinned') {
+      viewName = 'Pinned Insights';
+    } else if (activeView.type === 'recent') {
+      viewName = 'Recent Insights';
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('Popup blocked! Please allow popups to export PDF.');
+      return;
+    }
+    const html = generatePDFHTML(viewName, displayedInsights);
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
   function renderHeaderActions(canManage: boolean) {
     if (displayedInsights.length === 0) return null;
 
     return (
       <div className="flex items-center gap-2">
-        {/* Export Button (Direct) */}
+        {/* Export Button (Direct PDF) */}
         <button
-          onClick={handleExportCollectionStudyNotes}
-          className="direct-export-btn text-xs font-semibold px-2.5 py-1.5 bg-teal-50 border border-teal-200 text-teal-700 rounded-lg hover:bg-teal-100 transition-colors"
+          onClick={handleExportCollectionPDF}
+          className="direct-export-pdf-btn text-xs font-semibold px-2.5 py-1.5 bg-teal-50 border border-teal-200 text-teal-700 rounded-lg hover:bg-teal-100 transition-colors"
         >
-          Export Study Notes
+          Export Study Notes (PDF)
         </button>
 
         {/* Custom Collection Actions (Direct) */}
@@ -525,27 +738,41 @@ export default function App() {
           </>
         )}
 
-        {/* Overflow Menu Trigger (Three dashes hamburger menu) */}
+        {/* Overflow Menu Trigger (Three dots hamburger menu) */}
         <div className="relative">
           <button
             onClick={(e) => {
               e.stopPropagation();
               setIsHeaderDropdownOpen(!isHeaderDropdownOpen);
             }}
-            className={`${
-              canManage ? 'header-overflow-trigger' : 'header-overflow-trigger-single'
-            } p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-500 hover:text-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500`}
+            className="header-overflow-trigger p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-500 hover:text-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500"
             aria-haspopup="true"
             aria-expanded={isHeaderDropdownOpen}
             aria-label="Collection menu"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 5v.01M12 12v.01M12 19v.01" />
             </svg>
           </button>
           {isHeaderDropdownOpen && (
-            <div className="absolute right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 w-44 z-40 flex flex-col text-left animate-menu">
-              {/* Dropdown: Export Study Notes */}
+            <div className="absolute right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 w-48 z-40 flex flex-col text-left animate-menu">
+              {/* Dropdown: Export Study Notes (PDF) */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsHeaderDropdownOpen(false);
+                  handleExportCollectionPDF();
+                }}
+                className="dropdown-export-pdf-item px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 font-semibold transition-colors w-full text-left flex items-center gap-2"
+              >
+                <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+                Export Study Notes (PDF)
+              </button>
+
+              {/* Dropdown: Export Study Notes (TXT) */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -553,12 +780,12 @@ export default function App() {
                   setIsHeaderDropdownOpen(false);
                   handleExportCollectionStudyNotes();
                 }}
-                className="dropdown-export-item px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 font-semibold transition-colors w-full text-left flex items-center gap-2"
+                className="dropdown-export-txt-item px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 font-semibold transition-colors w-full text-left flex items-center gap-2"
               >
                 <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Export Study Notes
+                Export Study Notes (TXT)
               </button>
 
               {/* Dropdown: Rename Folder */}
@@ -966,7 +1193,8 @@ export default function App() {
                   onTogglePin={handleTogglePin}
                   onMoveCollection={handleMoveCollection}
                   onEdit={setEditingInsight}
-                  onExportNotes={handleExportSingleStudyNotes}
+                  onExportPDF={handleExportSinglePDF}
+                  onExportTXT={handleExportSingleStudyNotes}
                 />
               ))}
             </div>

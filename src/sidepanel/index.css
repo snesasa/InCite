@@ -67,7 +67,7 @@ html, body, #root {
 }
 
 /* Responsive Collection Header Actions */
-.direct-export-btn {
+.direct-export-pdf-btn {
   display: inline-flex;
 }
 .direct-rename-btn {
@@ -79,10 +79,10 @@ html, body, #root {
 .header-overflow-trigger {
   display: inline-flex;
 }
-.header-overflow-trigger-single {
-  display: inline-flex;
+.dropdown-export-pdf-item {
+  display: flex;
 }
-.dropdown-export-item {
+.dropdown-export-txt-item {
   display: flex;
 }
 .dropdown-rename-item {
@@ -94,19 +94,13 @@ html, body, #root {
 
 /* Wide Layout (min-width: 560px) */
 @media (min-width: 560px) {
-  .header-overflow-trigger {
-    display: none !important;
-  }
-  .header-overflow-trigger-single {
+  .dropdown-export-pdf-item {
     display: none !important;
   }
   .dropdown-rename-item {
     display: none !important;
   }
   .dropdown-delete-item {
-    display: none !important;
-  }
-  .dropdown-export-item {
     display: none !important;
   }
 }
@@ -119,14 +113,14 @@ html, body, #root {
   .direct-delete-btn {
     display: none !important;
   }
-  .dropdown-export-item {
+  .dropdown-export-pdf-item {
     display: none !important;
   }
 }
 
 /* Small Layout (max-width: 399px) */
 @media (max-width: 399px) {
-  .direct-export-btn {
+  .direct-export-pdf-btn {
     display: none !important;
   }
   .direct-rename-btn {

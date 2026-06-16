@@ -56,7 +56,8 @@ interface InsightCardProps {
   onTogglePin: (id: string, pinned: boolean) => void;
   onMoveCollection: (id: string, collectionId: string) => void;
   onEdit: (insight: Insight) => void;
-  onExportNotes: (insight: Insight) => void;
+  onExportPDF: (insight: Insight) => void;
+  onExportTXT: (insight: Insight) => void;
 }
 
 export default function InsightCard({
@@ -68,10 +69,20 @@ export default function InsightCard({
   onTogglePin,
   onMoveCollection,
   onEdit,
-  onExportNotes,
+  onExportPDF,
+  onExportTXT,
 }: InsightCardProps) {
   const currentCollection = collections.find(c => c.id === insight.collectionId);
   const collectionName = currentCollection ? currentCollection.name : 'My Insights';
+  const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    if (!isExportDropdownOpen) return;
+    const handleClose = () => setIsExportDropdownOpen(false);
+    window.addEventListener('click', handleClose);
+    return () => window.removeEventListener('click', handleClose);
+  }, [isExportDropdownOpen]);
 
   return (
     <div className="border border-slate-200 rounded-xl p-4 flex flex-col gap-3.5 bg-white hover:shadow-lg hover:border-slate-300 transition-all duration-200">
@@ -81,15 +92,49 @@ export default function InsightCard({
           {collectionName}
         </span>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onExportNotes(insight)}
-            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
-            title="Export Study Notes"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-          </button>
+          {/* Card Export Dropdown */}
+          <div className="relative">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExportDropdownOpen(!isExportDropdownOpen);
+              }}
+              className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none focus:ring-1 focus:ring-teal-500"
+              title="Export Insight"
+              aria-haspopup="true"
+              aria-expanded={isExportDropdownOpen}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+            {isExportDropdownOpen && (
+              <div className="absolute right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-32 z-30 flex flex-col text-left">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsExportDropdownOpen(false);
+                    onExportPDF(insight);
+                  }}
+                  className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 font-medium transition-colors w-full text-left"
+                >
+                  Export as PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsExportDropdownOpen(false);
+                    onExportTXT(insight);
+                  }}
+                  className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 font-medium transition-colors w-full text-left"
+                >
+                  Export as TXT
+                </button>
+              </div>
+            )}
+          </div>
           <RelativeTimestamp timestamp={insight.createdAt} />
         </div>
       </div>
