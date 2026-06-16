@@ -91,7 +91,10 @@ html, body, #root {
 
 /* Wide Layout (min-width: 500px) */
 @media (min-width: 500px) {
-  .dropdown-export-pdf-item {
+  .compact-only-item {
+    display: none !important;
+  }
+  .compact-only-trigger {
     display: none !important;
   }
 }
@@ -100,6 +103,12 @@ html, body, #root {
 @media (max-width: 499px) {
   .direct-export-pdf-btn {
     display: none !important;
+  }
+  .compact-only-item {
+    display: flex !important;
+  }
+  .compact-only-trigger {
+    display: inline-flex !important;
   }
 }
 
