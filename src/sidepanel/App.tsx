@@ -51,7 +51,7 @@ const PlusIcon = () => (
 export default function App() {
   const [insights, setInsights] = useState<Insight[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
-  
+
   // Navigation
   const [activeView, setActiveView] = useState<{ type: 'collection' | 'pinned' | 'recent'; id?: string }>({
     type: 'collection',
@@ -176,14 +176,14 @@ export default function App() {
   const getSearchPriority = (insight: Insight) => {
     const q = globalQuery.trim() !== '' ? globalQuery.toLowerCase().trim() : (localQuery.trim() !== '' ? localQuery.toLowerCase().trim() : '');
     if (!q) return 0;
-    
+
     if (insight.title.toLowerCase().includes(q)) return 4;
     if (insight.notes && insight.notes.toLowerCase().includes(q)) return 3;
     if (insight.highlightText.toLowerCase().includes(q)) return 2;
-    
+
     const coll = collections.find(c => c.id === insight.collectionId);
     if (coll && coll.name.toLowerCase().includes(q)) return 1;
-    
+
     return 0;
   };
 
@@ -198,13 +198,13 @@ export default function App() {
         const convoMatch = i.conversationTitle.toLowerCase().includes(q);
         const coll = collections.find(c => c.id === i.collectionId);
         const collMatch = coll ? coll.name.toLowerCase().includes(q) : false;
-        
+
         // Context/Paragraph matching
-        const contextMatch = 
+        const contextMatch =
           (i.previousParagraph || i.contextBefore || '').toLowerCase().includes(q) ||
           (i.highlightedParagraph || '').toLowerCase().includes(q) ||
           (i.nextParagraph || i.contextAfter || '').toLowerCase().includes(q);
-          
+
         return titleMatch || notesMatch || textMatch || convoMatch || collMatch || contextMatch;
       });
 
@@ -225,17 +225,17 @@ export default function App() {
     let filtered = insights;
     if (activeView.type === 'collection') {
       filtered = insights.filter(i => i.collectionId === activeView.id);
-      
+
       // Collection specific search
       if (localQuery.trim() !== '') {
         const lq = localQuery.toLowerCase().trim();
         filtered = filtered.filter(
           i => i.title.toLowerCase().includes(lq) ||
-               (i.notes && i.notes.toLowerCase().includes(lq)) ||
-               i.highlightText.toLowerCase().includes(lq) ||
-               (i.previousParagraph || i.contextBefore || '').toLowerCase().includes(lq) ||
-               (i.highlightedParagraph || '').toLowerCase().includes(lq) ||
-               (i.nextParagraph || i.contextAfter || '').toLowerCase().includes(lq)
+            (i.notes && i.notes.toLowerCase().includes(lq)) ||
+            i.highlightText.toLowerCase().includes(lq) ||
+            (i.previousParagraph || i.contextBefore || '').toLowerCase().includes(lq) ||
+            (i.highlightedParagraph || '').toLowerCase().includes(lq) ||
+            (i.nextParagraph || i.contextAfter || '').toLowerCase().includes(lq)
         );
       }
     } else if (activeView.type === 'pinned') {
@@ -313,7 +313,7 @@ export default function App() {
     try {
       // Find all insights in the collection to be deleted
       const insightsInCollection = insights.filter(i => i.collectionId === activeCollection.id);
-      
+
       // Group selectionId's by conversationId
       const selectionsByConvo: Record<string, string[]> = {};
       insightsInCollection.forEach(insight => {
@@ -345,7 +345,7 @@ export default function App() {
       chrome.tabs.query({ url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
         tabs.forEach((tab) => {
           if (tab.id) {
-            chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+            chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => { });
           }
         });
       });
@@ -381,7 +381,7 @@ export default function App() {
           chrome.tabs.query({ active: true, url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
             tabs.forEach((tab) => {
               if (tab.id) {
-                chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+                chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => { });
               }
             });
           });
@@ -479,7 +479,7 @@ export default function App() {
       const innerWidth = maxLineWidth - 8; // 162mm
       const textLines = doc.splitTextToSize(text, innerWidth);
       const textHeight = textLines.length * 5; // size 10, line height 5
-      
+
       const boxHeight = 4 + 2 + textHeight + 8;
 
       let y = startY;
@@ -615,7 +615,7 @@ export default function App() {
     content += `${insight.title}\n\n`;
     content += `Highlighted Insight\n\n`;
     content += `${insight.highlightText}\n`;
-    
+
     if (insight.notes && insight.notes.trim() !== '') {
       content += `\nMy Notes\n\n`;
       content += `${insight.notes}\n`;
@@ -647,7 +647,7 @@ export default function App() {
       content += `${insight.title}\n\n`;
       content += `Highlighted Insight\n\n`;
       content += `${insight.highlightText}\n`;
-      
+
       if (insight.notes && insight.notes.trim() !== '') {
         content += `\nMy Notes\n\n`;
         content += `${insight.notes}\n`;
@@ -656,7 +656,7 @@ export default function App() {
     });
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    
+
     let viewName = 'vault';
     if (activeView.type === 'collection' && activeCollection) {
       viewName = activeCollection.name;
@@ -665,7 +665,7 @@ export default function App() {
     } else if (activeView.type === 'recent') {
       viewName = 'recent';
     }
-    
+
     const filename = viewName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -911,10 +911,9 @@ export default function App() {
   return (
     <div className="flex h-screen bg-slate-50 text-slate-800 font-sans relative overflow-hidden">
       {/* Sidebar Navigation */}
-      <div 
-        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 ${
-          isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-64'
-        }`}
+      <div
+        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 ${isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-64'
+          }`}
         style={{ overflow: 'hidden' }}
       >
         {/* Top Navigation */}
@@ -980,11 +979,10 @@ export default function App() {
                     if (inputError) setInputError(false);
                   }}
                   placeholder="New collection name..."
-                  className={`flex-1 text-xs border rounded px-2.5 py-1 focus:outline-none focus:ring-1 transition-all ${
-                    inputError
+                  className={`flex-1 text-xs border rounded px-2.5 py-1 focus:outline-none focus:ring-1 transition-all ${inputError
                       ? 'border-red-500 focus:ring-red-500 bg-red-50/50 animate-shake'
                       : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'
-                  }`}
+                    }`}
                 />
                 <button
                   type="submit"
@@ -1000,7 +998,7 @@ export default function App() {
               {collections.map((coll) => {
                 const isActive = activeView.type === 'collection' && activeView.id === coll.id && globalQuery.trim() === '';
                 const count = collectionCounts[coll.id] || 0;
-                
+
                 return (
                   <button
                     key={coll.id}
@@ -1019,11 +1017,10 @@ export default function App() {
                         collectionName: coll.name
                       });
                     }}
-                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      isActive
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${isActive
                         ? 'bg-teal-50 text-teal-700 font-semibold'
                         : 'text-slate-600 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       <FolderIcon active={isActive} />
@@ -1046,21 +1043,19 @@ export default function App() {
                 setGlobalQuery('');
                 setLocalQuery('');
               }}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView.type === 'pinned' && globalQuery.trim() === ''
+              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'pinned' && globalQuery.trim() === ''
                   ? 'bg-amber-50 text-amber-700 font-semibold'
                   : 'text-slate-600 hover:bg-slate-50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5 truncate">
                 <PinIcon active={activeView.type === 'pinned' && globalQuery.trim() === ''} />
                 <span>Pinned Insights</span>
               </div>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                activeView.type === 'pinned' && globalQuery.trim() === ''
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${activeView.type === 'pinned' && globalQuery.trim() === ''
                   ? 'bg-amber-100 text-amber-800'
                   : 'bg-slate-100 text-slate-500'
-              }`}>
+                }`}>
                 {pinnedCount}
               </span>
             </button>
@@ -1070,21 +1065,19 @@ export default function App() {
                 setGlobalQuery('');
                 setLocalQuery('');
               }}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView.type === 'recent' && globalQuery.trim() === ''
+              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'recent' && globalQuery.trim() === ''
                   ? 'bg-slate-100 text-slate-900 font-semibold'
                   : 'text-slate-600 hover:bg-slate-50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5 truncate">
                 <RecentIcon />
                 <span>Recent Insights</span>
               </div>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                activeView.type === 'recent' && globalQuery.trim() === ''
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${activeView.type === 'recent' && globalQuery.trim() === ''
                   ? 'bg-slate-200 text-slate-800'
                   : 'bg-slate-100 text-slate-500'
-              }`}>
+                }`}>
                 {insights.length}
               </span>
             </button>
@@ -1247,10 +1240,10 @@ export default function App() {
                 {globalQuery.trim() !== ''
                   ? 'No matching insights found in vault.'
                   : localQuery.trim() !== ''
-                  ? 'No matching insights inside this collection.'
-                  : insights.length === 0
-                  ? 'No insights saved yet. Highlight text in ChatGPT to get started.'
-                  : 'This collection is currently empty.'}
+                    ? 'No matching insights inside this collection.'
+                    : insights.length === 0
+                      ? 'No insights saved yet. Highlight text in ChatGPT to get started.'
+                      : 'This collection is currently empty.'}
               </p>
             </div>
           ) : (
@@ -1285,14 +1278,14 @@ export default function App() {
               </svg>
               <div className="text-xs font-bold uppercase tracking-wider">Warning</div>
             </div>
-            
+
             <div className="flex flex-col gap-1.5">
               <h3 className="text-sm font-bold text-slate-900">Delete Folder?</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 Deleting the folder <strong className="text-slate-800">"{activeCollection?.name}"</strong> will permanently delete all insights inside it. This action cannot be undone.
               </p>
             </div>
-            
+
             <div className="flex items-center gap-3 mt-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
@@ -1315,7 +1308,7 @@ export default function App() {
       {viewingContextInsight && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 border border-slate-100 flex flex-col gap-4.5 max-h-[85vh] overflow-hidden animate-scale-up">
-            
+
             {/* Header */}
             <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div className="flex items-center gap-2 text-teal-600">
@@ -1389,7 +1382,7 @@ export default function App() {
                 Close
               </button>
             </div>
-            
+
           </div>
         </div>
       )}
@@ -1425,13 +1418,13 @@ export default function App() {
                 {/* Document Header */}
                 <div className="border-b-2 border-slate-200 pb-4 mb-6">
                   <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight uppercase">
-                    {activeView.type === 'collection' && activeCollection 
-                      ? activeCollection.name 
-                      : activeView.type === 'pinned' 
-                      ? 'Pinned Insights' 
-                      : activeView.type === 'recent' 
-                      ? 'Recent Insights' 
-                      : 'Vault'}
+                    {activeView.type === 'collection' && activeCollection
+                      ? activeCollection.name
+                      : activeView.type === 'pinned'
+                        ? 'Pinned Insights'
+                        : activeView.type === 'recent'
+                          ? 'Recent Insights'
+                          : 'Vault'}
                   </h1>
                   <div className="flex justify-between items-center text-xs text-slate-400 font-semibold mt-2">
                     <span>INSIGHTVAULT STUDY NOTES</span>
