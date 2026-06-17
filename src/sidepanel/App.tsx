@@ -595,7 +595,7 @@ export default function App() {
       }
 
       // Draw Highlight Callout
-      const highlightText = insight.highlightedParagraph || insight.highlightText;
+      const highlightText = insight.highlightText;
       y = drawCalloutBox('Highlighted Insight', highlightText, y, false);
 
       y += 12; // gap between cards
@@ -1355,8 +1355,8 @@ export default function App() {
               {/* Highlighted Insight */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[9px] uppercase font-bold tracking-wider text-teal-600">Highlighted Insight</span>
-                <div className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200">
-                  {viewingContextInsight.highlightedParagraph || viewingContextInsight.highlightText}
+                <div className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 whitespace-pre-wrap">
+                  {viewingContextInsight.highlightText}
                 </div>
               </div>
             </div>
@@ -1473,8 +1473,8 @@ export default function App() {
                         {/* Highlighted Insight */}
                         <div className="flex flex-col gap-1.5 mt-1">
                           <span className="text-[9px] uppercase font-bold tracking-wider text-teal-700">Highlighted Insight</span>
-                          <div className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold">
-                            {insight.highlightedParagraph || insight.highlightText}
+                          <div className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold whitespace-pre-wrap">
+                            {insight.highlightText}
                           </div>
                         </div>
                       </div>

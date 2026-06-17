@@ -155,7 +155,7 @@ export default function InsightCard({
       )}
 
       {/* Highlighted text quote */}
-      <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic">
+      <p className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic whitespace-pre-wrap">
         "{insight.highlightText}"
       </p>
 
