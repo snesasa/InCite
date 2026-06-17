@@ -1,50 +1,119 @@
-# InsightVault
+# 💡 InsightVault
 
-Highlight and bookmark valuable insights from ChatGPT conversations, with full
-context preserved. Free, local-first, no account, no AI calls, no server.
+> Highlight, bookmark, and organize valuable insights from your ChatGPT conversations with full context preserved—100% locally, private, and free.
 
-## What's built (MVP)
+InsightVault is a Chrome and Edge browser extension designed for students, researchers, and developers who use ChatGPT as a learning companion. Instead of copy-pasting code, lists, and explanations into random text files, InsightVault lets you select any text inside ChatGPT to save it, organize it into collections, and jump back to the exact location in the chat with a single click.
 
-- Floating "Save highlight / Create bookmark / Save both" menu on text
-  selection inside ChatGPT (chatgpt.com)
-- Insights stored locally in IndexedDB (via Dexie) - nothing leaves the browser
-- Side panel vault: search (Fuse.js), collection filters, insight cards
-- "Open context" - jumps to the original conversation, scrolls to the message,
-  and applies a glow animation
-- Export / import vault as JSON for manual backup or transfer between devices
+---
 
-## Develop
+## 📸 Screenshots
 
-    npm install
-    npm run build
+*Tip: To add screenshots to your GitHub page, take screenshots of your app, save them in a folder (e.g., `images/`), upload them to your repo, and update the links below!*
 
-This produces dist/, which is the unpacked extension.
+| 1. Highlighting & Saving | 2. Organizing in Sidebar |
+| :---: | :---: |
+| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of side panel vault* |
 
-## Load into Chrome
+| 3. Jump to Context (Teal Glow) | 4. Study Guide PDF Export |
+| :---: | :---: |
+| ![Take Me There](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of generated study notes* |
 
-1. Run `npm run build`
-2. Open chrome://extensions
-3. Enable "Developer mode" (top right)
-4. Click "Load unpacked" and select the dist/ folder
-5. Open chatgpt.com, select some text in a response - the action menu appears
-6. Click the extension icon to open the InsightVault side panel
+---
 
-## Project structure
+## ✨ Features
 
-    src/
-      background/   service worker - opens side panel, relays "open context"
-      content/      injected into chatgpt.com - selection menu + glow restoration
-      sidepanel/    the vault UI - search, collections, insight cards, export/import
-      lib/          db.ts (Dexie/IndexedDB), search.ts (Fuse.js), chatgpt-dom.ts
-      types/        shared TypeScript types
-    public/
-      manifest.json
-      icons/
+* **✎ Selection Menu (Floating Overlay)**: Appears instantly when you select text in ChatGPT. Save as a simple highlight, a context bookmark, or both.
+* **🔖 Take Me There (Context Recovery)**: Clicking an insight card automatically focuses the ChatGPT tab, scrolls directly to the message bubble, and highlights it with a temporary **Teal Glow** animation.
+* **📂 Notebook Collections**: Categorize highlights into folders. Easily rename, delete, or move insights between folders.
+* **🔍 Offline Fuzzy Search**: Instantly find notes or highlighted text, even if you make typos, powered by a lightweight local search index (Fuse.js).
+* **◀ Collapsible Panel**: Slide the collections sidebar away with a single click to focus entirely on your notes and study sheets.
+* **📋 Structured Spacing**: Retains code block indents, list spacing, and tabular formats matching exactly how it looks in ChatGPT.
+* **⬇ Export Study Sheets**: Export single notes or entire collections as cleanly formatted PDF study guides or TXT notes.
+* **🔒 100% Privacy first**: No cloud synchronization, no servers, and no tracking. All data is saved inside your browser's private **IndexedDB** storage.
 
-## Notes on next steps
+---
 
-- ChatGPT's DOM (data-message-id) can change between releases; if "Open
-  context" stops finding messages, the selectors in
-  src/lib/chatgpt-dom.ts are the place to fix it.
-- Timeline markers (jump points within a long conversation) aren't wired up
-  yet - contextSnippet is already stored per insight to support this later.
+## 🛠️ The Tech Stack
+
+* **Frontend**: React 19, TypeScript
+* **Styling**: Tailwind CSS v4, Vanilla CSS
+* **Build Tooling**: Vite 8, Rollup
+* **Storage**: Dexie.js (IndexedDB wrapper)
+* **Fuzzy Search**: Fuse.js
+* **PDF Engine**: jsPDF
+
+---
+
+## 📥 How to Install (For Users)
+
+### Option 1: Microsoft Edge Web Store (Recommended)
+*Coming soon! Once published, insert your store link here.*
+1. Visit the store link.
+2. Click **Get** to install instantly.
+
+### Option 2: Manual ZIP Installation
+1. Go to the **Releases** tab on this GitHub repository and download the latest `insightvault-vX.Y.Z.zip` file.
+2. Unzip the file to a folder on your computer.
+3. Open your browser and navigate to the extension settings:
+   * Chrome: `chrome://extensions/`
+   * Edge: `edge://extensions/`
+   * Brave: `brave://extensions/`
+4. Toggle **Developer mode** to **ON** (top right of the page).
+5. Click **Load unpacked** (top left) and select the unzipped folder.
+6. Open ChatGPT, highlight some text, and click the InsightVault toolbar icon to start!
+
+---
+
+## 💻 Developer Setup (How to Build)
+
+If you want to run the project locally or make modifications, follow these steps:
+
+### Prerequisites
+* [Node.js](https://nodejs.org/) (Version 18+)
+* npm (included with Node.js)
+
+### 1. Clone & Install Dependencies
+```bash
+git clone https://github.com/snesasa/Insightvault.git
+cd Insightvault
+npm install
+```
+
+### 2. Run the Development Server
+This runs a local preview server of the sidepanel interface, useful for styling changes:
+```bash
+npm run dev
+```
+
+### 3. Build for Production
+This bundles all JavaScript, React, and CSS assets into the `dist/` directory, which is the unpacked folder you load into your browser:
+```bash
+npm run build
+```
+
+---
+
+## 🔧 Database Schema (`types/insight.ts`)
+
+Every saved insight contains:
+```typescript
+{
+  id: string;                 // Unique auto-generated key
+  title: string;               // First few words of selection
+  highlightText: string;       // Exact selection text
+  notes: string;               // Optional user notes
+  collectionId: string;        // Folder folder association
+  conversationId: string;      // ChatGPT conversation UUID
+  conversationTitle: string;   // ChatGPT page title
+  messageId: string;           // Message bubble identifier
+  createdAt: string;           // Date timestamp
+  pinned: boolean;             // Pin card status
+  domPath: string;             // DOM serialization indices
+  startOffset: number;         // Highlight start index
+  endOffset: number;           // Highlight end index
+}
+```
+
+---
+
+*Built with ❤️ for better learning. Happy studying! 💡*
