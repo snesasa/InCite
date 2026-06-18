@@ -205,3 +205,39 @@ body,
   font-weight: 700;
   color: #0f172a;
 }
+
+/* Premium styling for lists inside rich highlights/modals */
+.insightvault-rich-content ul,
+.insightvault-rich-content ol {
+  margin-top: 8px !important;
+  margin-bottom: 8px !important;
+  padding-left: 24px !important;
+  display: block !important;
+}
+
+.insightvault-rich-content ul {
+  list-style-type: disc !important;
+}
+
+.insightvault-rich-content ol {
+  list-style-type: decimal !important;
+}
+
+.insightvault-rich-content ul ul {
+  list-style-type: circle !important;
+}
+
+.insightvault-rich-content ul ul ul {
+  list-style-type: square !important;
+}
+
+.insightvault-rich-content li {
+  margin-bottom: 4px !important;
+  white-space: normal !important;
+  display: list-item !important;
+}
+
+.insightvault-rich-content li p {
+  margin: 0 !important;
+  display: inline !important;
+}
