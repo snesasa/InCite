@@ -989,6 +989,7 @@ class SelectionMenu {
     document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
     document.removeEventListener('keyup', this.selectionReleaseListenerRef);
     document.removeEventListener('touchend', this.selectionReleaseListenerRef);
+    document.removeEventListener('dragend', this.selectionReleaseListenerRef);
     document.removeEventListener('mousedown', this.clickOutsideListenerRef);
     document.removeEventListener('visibilitychange', this.visibilityChangeListenerRef);
     window.removeEventListener('focus', this.windowFocusListenerRef);
@@ -1024,6 +1025,7 @@ class SelectionMenu {
     document.addEventListener('mouseup', this.selectionReleaseListenerRef);
     document.addEventListener('keyup', this.selectionReleaseListenerRef);
     document.addEventListener('touchend', this.selectionReleaseListenerRef);
+    document.addEventListener('dragend', this.selectionReleaseListenerRef);
   }
 
   private setupClickOutsideListener() {
@@ -1381,6 +1383,7 @@ class SelectionMenu {
       document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
       document.removeEventListener('keyup', this.selectionReleaseListenerRef);
       document.removeEventListener('touchend', this.selectionReleaseListenerRef);
+      document.removeEventListener('dragend', this.selectionReleaseListenerRef);
       document.removeEventListener('mousedown', this.clickOutsideListenerRef);
       if (this.mutationObserver) {
         this.mutationObserver.disconnect();
