@@ -465,10 +465,176 @@ export default function App() {
       day: 'numeric'
     });
 
+    // Simple markdown bold parser
+    function markdownToHtml(text: string): string {
+      return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    interface TextRun {
+      text: string;
+      isBold: boolean;
+      isItalic: boolean;
+    }
+
+    // Extract inline text runs with style information from DOM node
+    function getRuns(node: Node): TextRun[] {
+      const runs: TextRun[] = [];
+      function traverse(n: Node, isBold = false, isItalic = false) {
+        if (n.nodeType === Node.TEXT_NODE) {
+          const text = n.textContent || '';
+          if (text) {
+            runs.push({ text, isBold, isItalic });
+          }
+        } else if (n.nodeType === Node.ELEMENT_NODE) {
+          const el = n as HTMLElement;
+          const tagName = el.tagName.toLowerCase();
+          const bold = isBold || tagName === 'strong' || tagName === 'b';
+          const italic = isItalic || tagName === 'em' || tagName === 'i';
+          for (let i = 0; i < el.childNodes.length; i++) {
+            traverse(el.childNodes[i], bold, italic);
+          }
+        }
+      }
+      traverse(node);
+      return runs;
+    }
+
+    // Measure wrapped height of a paragraph of text runs
+    function measureRunsHeight(
+      runs: TextRun[],
+      width: number,
+      lineHeight: number
+    ): number {
+      let currentX = 0;
+      let height = lineHeight;
+      interface WordRun {
+        text: string;
+        isBold: boolean;
+        isItalic: boolean;
+        isSpace: boolean;
+      }
+      const wordRuns: WordRun[] = [];
+      for (const run of runs) {
+        const parts = run.text.split(/(\s+)/);
+        for (const part of parts) {
+          if (!part) continue;
+          wordRuns.push({
+            text: part,
+            isBold: run.isBold,
+            isItalic: run.isItalic,
+            isSpace: /^\s+$/.test(part)
+          });
+        }
+      }
+      for (const wr of wordRuns) {
+        const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
+        doc.setFont('Helvetica', style);
+        const wordWidth = doc.getTextWidth(wr.text);
+        if (wr.isSpace && currentX === 0) {
+          continue;
+        }
+        if (currentX + wordWidth > width) {
+          currentX = 0;
+          height += lineHeight;
+          if (wr.isSpace) {
+            continue;
+          }
+        }
+        currentX += wordWidth;
+      }
+      return height;
+    }
+
+    // Render HTML Table inside PDF callout box
+    function drawHTMLTable(
+      tableEl: HTMLTableElement,
+      startY: number,
+      width: number
+    ): number {
+      const cellPadding = 2; // mm
+      const cellFontSize = 9;
+      const cellLineHeight = 4.5;
+      const pageMargin = 20;
+
+      const rows = Array.from(tableEl.querySelectorAll('tr'));
+      if (rows.length === 0) return startY;
+
+      let maxCols = 0;
+      rows.forEach(row => {
+        const cells = Array.from(row.querySelectorAll('td, th'));
+        if (cells.length > maxCols) maxCols = cells.length;
+      });
+
+      if (maxCols === 0) return startY;
+
+      const colWidth = width / maxCols;
+      let y = startY;
+
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const row = rows[rIdx];
+        const cells = Array.from(row.querySelectorAll('td, th'));
+        const isHeader = row.querySelector('th') !== null || rIdx === 0;
+
+        const cellLines: string[][] = [];
+        let maxCellHeight = 0;
+
+        doc.setFontSize(cellFontSize);
+
+        for (let cIdx = 0; cIdx < maxCols; cIdx++) {
+          const cell = cells[cIdx];
+          const cellText = cell ? (cell.textContent || '') : '';
+          doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
+          const lines = doc.splitTextToSize(cellText, colWidth - cellPadding * 2);
+          cellLines.push(lines);
+          const height = lines.length * cellLineHeight;
+          if (height > maxCellHeight) maxCellHeight = height;
+        }
+
+        const rowHeight = maxCellHeight + cellPadding * 2;
+
+        if (y + rowHeight > pageHeight - pageMargin) {
+          doc.addPage();
+          y = pageMargin;
+        }
+
+        for (let cIdx = 0; cIdx < maxCols; cIdx++) {
+          const cell = cells[cIdx];
+          if (!cell) continue;
+          const x = margin + 4 + cIdx * colWidth;
+
+          doc.saveGraphicsState();
+          if (isHeader) {
+            doc.setFillColor(241, 245, 249); // #f1f5f9
+            doc.rect(x, y, colWidth, rowHeight, 'F');
+          } else if (rIdx % 2 === 1) {
+            doc.setFillColor(250, 250, 250); // Zebra striping
+            doc.rect(x, y, colWidth, rowHeight, 'F');
+          }
+
+          doc.setDrawColor(226, 232, 240); // #e2e8f0
+          doc.setLineWidth(0.2);
+          doc.rect(x, y, colWidth, rowHeight, 'S');
+          doc.restoreGraphicsState();
+
+          doc.setTextColor(30, 41, 59);
+          doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
+          const lines = cellLines[cIdx];
+          let textY = y + cellPadding + 3;
+          lines.forEach(line => {
+            doc.text(line, x + cellPadding, textY);
+            textY += cellLineHeight;
+          });
+        }
+        y += rowHeight;
+      }
+
+      return y;
+    }
+
     // Helper to print callout box and return new y position
     function drawCalloutBox(
       label: string,
-      text: string,
+      htmlContent: string,
       startY: number,
       isNotes: boolean
     ): number {
@@ -477,48 +643,173 @@ export default function App() {
       const fillColor = isNotes ? [255, 251, 235] : [240, 253, 250]; // #fffbeb vs #f0fdfa
 
       const innerWidth = maxLineWidth - 8; // 162mm
-      const textLines = doc.splitTextToSize(text, innerWidth);
-      const textHeight = textLines.length * 5; // size 10, line height 5
+      const labelHeight = 6;
+      const topPadding = 6;
+      const bottomPadding = 6;
+      const cellFontSize = 9;
 
-      const boxHeight = 4 + 2 + textHeight + 8;
+      // 1. Normalize and parse HTML
+      const contentHtml = markdownToHtml(htmlContent);
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(contentHtml, 'text/html');
+      const body = parsed.body;
 
+      // 2. Identify blocks
+      const blocks: { type: 'table' | 'text'; el: HTMLElement | Node; height: number; runs?: TextRun[] }[] = [];
+      const childNodes = Array.from(body.childNodes);
+
+      childNodes.forEach(node => {
+        if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).tagName.toLowerCase() === 'table') {
+          const tableEl = node as HTMLTableElement;
+          const rows = Array.from(tableEl.querySelectorAll('tr'));
+          let tableHeight = 0;
+          rows.forEach((row, rIdx) => {
+            const cells = Array.from(row.querySelectorAll('td, th'));
+            let maxCellHeight = 0;
+            const isHeader = row.querySelector('th') !== null || rIdx === 0;
+            cells.forEach(cell => {
+              const text = cell.textContent || '';
+              doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
+              doc.setFontSize(cellFontSize);
+              const colWidth = innerWidth / (cells.length || 1);
+              const lines = doc.splitTextToSize(text, colWidth - 4);
+              const h = lines.length * 4.5;
+              if (h > maxCellHeight) maxCellHeight = h;
+            });
+            tableHeight += maxCellHeight + 4;
+          });
+          blocks.push({ type: 'table', el: tableEl, height: tableHeight });
+        } else {
+          const runs = getRuns(node);
+          if (runs.length === 0) return;
+          const height = measureRunsHeight(runs, innerWidth, 5);
+          blocks.push({ type: 'text', el: node, height, runs });
+        }
+      });
+
+      // 3. Group blocks into page segments
+      interface PageSegment {
+        blocks: typeof blocks;
+        height: number;
+      }
+      const segments: PageSegment[] = [];
+      let currentSegmentBlocks: typeof blocks = [];
+      let currentSegmentHeight = labelHeight + topPadding;
+
+      blocks.forEach(block => {
+        if (currentSegmentHeight + block.height > (pageHeight - 2 * margin) && currentSegmentBlocks.length > 0) {
+          segments.push({
+            blocks: currentSegmentBlocks,
+            height: currentSegmentHeight + bottomPadding
+          });
+          currentSegmentBlocks = [block];
+          currentSegmentHeight = block.height;
+        } else {
+          currentSegmentBlocks.push(block);
+          currentSegmentHeight += block.height + 4;
+        }
+      });
+
+      if (currentSegmentBlocks.length > 0) {
+        segments.push({
+          blocks: currentSegmentBlocks,
+          height: currentSegmentHeight + bottomPadding
+        });
+      }
+
+      // 4. Draw segments page-by-page
       let y = startY;
-      if (y + boxHeight > pageHeight - margin) {
-        doc.addPage();
-        y = margin;
-      }
 
-      // Draw filled background rect
-      doc.setFillColor(fillColor[0], fillColor[1], fillColor[2]);
-      doc.rect(margin, y, maxLineWidth, boxHeight, 'F');
+      segments.forEach((seg, sIdx) => {
+        if (sIdx === 0 && y + seg.height > pageHeight - margin && y > margin + 15) {
+          doc.addPage();
+          y = margin;
+        } else if (sIdx > 0) {
+          doc.addPage();
+          y = margin;
+        }
 
-      // Draw border-left (thick accent line)
-      doc.setFillColor(borderColor[0], borderColor[1], borderColor[2]);
-      doc.rect(margin, y, 1.2, boxHeight, 'F');
+        const boxStartY = y;
 
-      // Draw label
-      doc.setFont('Helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(labelColor[0], labelColor[1], labelColor[2]);
-      doc.text(label, margin + 4, y + 6);
+        doc.saveGraphicsState();
+        doc.setFillColor(fillColor[0], fillColor[1], fillColor[2]);
+        doc.rect(margin, boxStartY, maxLineWidth, seg.height, 'F');
+        doc.setFillColor(borderColor[0], borderColor[1], borderColor[2]);
+        doc.rect(margin, boxStartY, 1.2, seg.height, 'F');
+        doc.restoreGraphicsState();
 
-      // Draw text content
-      doc.setFont('Helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.setTextColor(30, 41, 59); // #1e293b
-      let textY = y + 12;
-      for (let i = 0; i < textLines.length; i++) {
-        doc.text(textLines[i], margin + 4, textY);
-        textY += 5;
-      }
+        let blockY = boxStartY + topPadding;
 
-      return y + boxHeight;
+        if (sIdx === 0) {
+          doc.setFont('Helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(labelColor[0], labelColor[1], labelColor[2]);
+          doc.text(label, margin + 4, blockY + 3);
+          blockY += labelHeight;
+        }
+
+        seg.blocks.forEach(block => {
+          if (block.type === 'table') {
+            const tableEl = block.el as HTMLTableElement;
+            blockY = drawHTMLTable(tableEl, blockY, innerWidth);
+          } else {
+            const runs = block.runs || [];
+            
+            interface WordRun {
+              text: string;
+              isBold: boolean;
+              isItalic: boolean;
+              isSpace: boolean;
+            }
+            const wordRuns: WordRun[] = [];
+            runs.forEach(run => {
+              const parts = run.text.split(/(\s+)/);
+              parts.forEach(part => {
+                if (!part) return;
+                wordRuns.push({
+                  text: part,
+                  isBold: run.isBold,
+                  isItalic: run.isItalic,
+                  isSpace: /^\s+$/.test(part)
+                });
+              });
+            });
+
+            let currentX = margin + 4;
+            doc.setFontSize(10);
+            doc.setTextColor(30, 41, 59);
+
+            for (const wr of wordRuns) {
+              const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
+              doc.setFont('Helvetica', style);
+              const wordWidth = doc.getTextWidth(wr.text);
+
+              if (wr.isSpace && currentX === margin + 4) {
+                continue;
+              }
+
+              if (currentX + wordWidth > margin + 4 + innerWidth) {
+                currentX = margin + 4;
+                blockY += 5;
+              }
+
+              doc.text(wr.text, currentX, blockY + 3);
+              currentX += wordWidth;
+            }
+            blockY += block.height;
+          }
+          blockY += 4;
+        });
+
+        y = boxStartY + seg.height;
+      });
+
+      return y;
     }
 
     // 1. Draw Page Header (Collection Info)
     let y = margin;
 
-    // Draw Collection Name / Title
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(22);
     doc.setTextColor(15, 23, 42); // #0f172a
@@ -529,13 +820,11 @@ export default function App() {
     }
     y += 2;
 
-    // Draw Subtitle / Meta
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(100, 116, 139); // #64748b
     doc.text('INSIGHTVAULT STUDY NOTES', margin, y + 3);
 
-    // Draw Date and Count (Right aligned)
     doc.setFont('Helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(148, 163, 184); // #94a3b8
@@ -543,7 +832,6 @@ export default function App() {
     doc.text(metaStr, pageWidth - margin - doc.getTextWidth(metaStr), y + 3);
     y += 7;
 
-    // Draw Header Separator Line
     doc.setDrawColor(226, 232, 240); // #e2e8f0
     doc.setLineWidth(0.5);
     doc.line(margin, y, pageWidth - margin, y);
@@ -562,13 +850,11 @@ export default function App() {
       const sourceLines = doc.splitTextToSize(sourceText, maxLineWidth);
       const sourceHeight = sourceLines.length * 4;
 
-      // Check if we need a new page for the start of this insight (avoid orphaned titles)
       if (y + titleHeight + sourceHeight + 15 > pageHeight - margin) {
         doc.addPage();
         y = margin;
       }
 
-      // Draw Title
       doc.setFont('Helvetica', 'bold');
       doc.setFontSize(14);
       doc.setTextColor(15, 23, 42); // #0f172a
@@ -578,7 +864,6 @@ export default function App() {
       }
       y += 2;
 
-      // Draw Source / Context
       doc.setFont('Helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(148, 163, 184); // #94a3b8
@@ -586,22 +871,19 @@ export default function App() {
         doc.text(sourceLines[i], margin, y + 3);
         y += 4;
       }
-      y += 4; // space before callouts
+      y += 4;
 
-      // Draw Notes Callout if present
       if (insight.notes && insight.notes.trim() !== '') {
         y = drawCalloutBox('My Notes', insight.notes, y, true);
-        y += 5; // gap
+        y += 5;
       }
 
-      // Draw Highlight Callout
-      const highlightText = insight.highlightText;
-      y = drawCalloutBox('Highlighted Insight', highlightText, y, false);
+      const highlightContent = insight.highlightHtml || insight.highlightText;
+      y = drawCalloutBox('Highlighted Insight', highlightContent, y, false);
 
-      y += 12; // gap between cards
+      y += 12;
     });
 
-    // Save/Download PDF file immediately
     const cleanFilename = viewName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -1348,8 +1630,12 @@ export default function App() {
               {/* Highlighted Insight */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[9px] uppercase font-bold tracking-wider text-teal-600">Highlighted Insight</span>
-                <div className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 whitespace-pre-wrap">
-                  {viewingContextInsight.highlightText}
+                <div className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 whitespace-pre-wrap insightvault-rich-content">
+                  {viewingContextInsight.highlightHtml ? (
+                    <div dangerouslySetInnerHTML={{ __html: viewingContextInsight.highlightHtml }} />
+                  ) : (
+                    viewingContextInsight.highlightText
+                  )}
                 </div>
               </div>
             </div>
@@ -1466,8 +1752,12 @@ export default function App() {
                         {/* Highlighted Insight */}
                         <div className="flex flex-col gap-1.5 mt-1">
                           <span className="text-[9px] uppercase font-bold tracking-wider text-teal-700">Highlighted Insight</span>
-                          <div className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold whitespace-pre-wrap">
-                            {insight.highlightText}
+                          <div className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold whitespace-pre-wrap insightvault-rich-content">
+                            {insight.highlightHtml ? (
+                              <div dangerouslySetInnerHTML={{ __html: insight.highlightHtml }} />
+                            ) : (
+                              insight.highlightText
+                            )}
                           </div>
                         </div>
                       </div>

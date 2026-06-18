@@ -8,6 +8,7 @@ export interface Insight {
   id?: string;
   title: string;
   highlightText: string;
+  highlightHtml?: string;
   notes?: string;
   contextSnippet: string;
   collectionId: string;

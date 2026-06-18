@@ -913,6 +913,7 @@ class SelectionMenu {
   private menuElement: HTMLDivElement | null = null;
   private position: { top: number; left: number } | null = null;
   private selectedText = '';
+  private selectedHtml = '';
   private conversationId = '';
   private messageId = 'unknown';
   private isLoading = false;
@@ -1451,6 +1452,15 @@ class SelectionMenu {
     this.messageId = messageEl ? getMessageId(range.commonAncestorContainer) : 'unknown';
     this.currentRange = range.cloneRange();
 
+    try {
+      const container = document.createElement('div');
+      container.appendChild(this.currentRange.cloneContents());
+      this.selectedHtml = container.innerHTML;
+    } catch (err) {
+      console.error('[InsightVault] Failed to capture HTML of selection:', err);
+      this.selectedHtml = '';
+    }
+
     // Prevent re-prompting if this selection text inside the message is already bookmarked
     const isAlreadyBookmarked = this.bookmarkedInsights.some(
       (insight) =>
@@ -1729,6 +1739,7 @@ class SelectionMenu {
         const newInsight: Insight = {
           title,
           highlightText: this.selectedText,
+          highlightHtml: this.selectedHtml,
           notes,
           contextSnippet: getContextSnippet(messageEl, this.selectedText),
           collectionId,

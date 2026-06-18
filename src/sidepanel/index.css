@@ -112,5 +112,53 @@ html, body, #root {
   }
 }
 
+/* Premium styling for rendered rich content (tables, bold text) inside highlights/modals */
+.insightvault-rich-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  background-color: #ffffff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #cbd5e1;
+  white-space: normal !important;
+}
+
+.insightvault-rich-content th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 2px solid #cbd5e1;
+  white-space: normal !important;
+}
+
+.insightvault-rich-content td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+  font-weight: 400;
+  white-space: normal !important;
+}
+
+.insightvault-rich-content tr:last-child td {
+  border-bottom: none;
+}
+
+.insightvault-rich-content tr:hover {
+  background-color: #f8fafc;
+}
+
+.insightvault-rich-content strong,
+.insightvault-rich-content b {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+
 
 

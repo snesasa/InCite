@@ -339,7 +339,8 @@ export async function importVault(json: string): Promise<number> {
       contextAfter: typeof insight.contextAfter === 'string' ? insight.contextAfter : '',
       previousParagraph: typeof insight.previousParagraph === 'string' ? insight.previousParagraph : '',
       highlightedParagraph: typeof insight.highlightedParagraph === 'string' ? insight.highlightedParagraph : '',
-      nextParagraph: typeof insight.nextParagraph === 'string' ? insight.nextParagraph : ''
+      nextParagraph: typeof insight.nextParagraph === 'string' ? insight.nextParagraph : '',
+      highlightHtml: typeof insight.highlightHtml === 'string' ? insight.highlightHtml : ''
     };
 
     if (cleanInsight.id) {
