@@ -4,7 +4,9 @@
   box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   margin: 0;
   padding: 0;
@@ -20,9 +22,19 @@ html, body, #root {
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-4px);
+  }
+
+  75% {
+    transform: translateX(4px);
+  }
 }
 
 .animate-shake {
@@ -30,8 +42,15 @@ html, body, #root {
 }
 
 @keyframes toastFadeIn {
-  from { opacity: 0; transform: translate(-50%, 8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .animate-toast {
@@ -39,8 +58,15 @@ html, body, #root {
 }
 
 @keyframes menuFadeIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .animate-menu {
@@ -49,8 +75,15 @@ html, body, #root {
 }
 
 @keyframes scaleUp {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .animate-scale-up {
@@ -58,8 +91,13 @@ html, body, #root {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .animate-fade-in {
@@ -70,21 +108,27 @@ html, body, #root {
 .direct-export-pdf-btn {
   display: inline-flex;
 }
+
 .header-overflow-trigger {
   display: inline-flex;
 }
+
 .dropdown-export-preview-item {
   display: flex;
 }
+
 .dropdown-export-pdf-item {
   display: flex;
 }
+
 .dropdown-export-txt-item {
   display: flex;
 }
+
 .dropdown-rename-item {
   display: flex;
 }
+
 .dropdown-delete-item {
   display: flex;
 }
@@ -94,6 +138,7 @@ html, body, #root {
   .compact-only-item {
     display: none !important;
   }
+
   .compact-only-trigger {
     display: none !important;
   }
@@ -104,9 +149,11 @@ html, body, #root {
   .direct-export-pdf-btn {
     display: none !important;
   }
+
   .compact-only-item {
     display: flex !important;
   }
+
   .compact-only-trigger {
     display: inline-flex !important;
   }
@@ -158,7 +205,3 @@ html, body, #root {
   font-weight: 700;
   color: #0f172a;
 }
-
-
-
-

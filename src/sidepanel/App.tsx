@@ -655,30 +655,63 @@ export default function App() {
       const body = parsed.body;
 
       // 2. Identify blocks
-      const blocks: { type: 'table' | 'text'; el: HTMLElement | Node; height: number; runs?: TextRun[] }[] = [];
+      interface Block {
+        type: 'table' | 'text' | 'list-item';
+        el: HTMLElement | Node;
+        height: number;
+        runs?: TextRun[];
+        prefix?: string;
+      }
+      const blocks: Block[] = [];
       const childNodes = Array.from(body.childNodes);
 
       childNodes.forEach(node => {
-        if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).tagName.toLowerCase() === 'table') {
-          const tableEl = node as HTMLTableElement;
-          const rows = Array.from(tableEl.querySelectorAll('tr'));
-          let tableHeight = 0;
-          rows.forEach((row, rIdx) => {
-            const cells = Array.from(row.querySelectorAll('td, th'));
-            let maxCellHeight = 0;
-            const isHeader = row.querySelector('th') !== null || rIdx === 0;
-            cells.forEach(cell => {
-              const text = cell.textContent || '';
-              doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
-              doc.setFontSize(cellFontSize);
-              const colWidth = innerWidth / (cells.length || 1);
-              const lines = doc.splitTextToSize(text, colWidth - 4);
-              const h = lines.length * 4.5;
-              if (h > maxCellHeight) maxCellHeight = h;
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          const el = node as HTMLElement;
+          const tagName = el.tagName.toLowerCase();
+          
+          if (tagName === 'table') {
+            const tableEl = el as HTMLTableElement;
+            const rows = Array.from(tableEl.querySelectorAll('tr'));
+            let tableHeight = 0;
+            rows.forEach((row, rIdx) => {
+              const cells = Array.from(row.querySelectorAll('td, th'));
+              let maxCellHeight = 0;
+              const isHeader = row.querySelector('th') !== null || rIdx === 0;
+              cells.forEach(cell => {
+                const text = cell.textContent || '';
+                doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
+                doc.setFontSize(cellFontSize);
+                const colWidth = innerWidth / (cells.length || 1);
+                const lines = doc.splitTextToSize(text, colWidth - 4);
+                const h = lines.length * 4.5;
+                if (h > maxCellHeight) maxCellHeight = h;
+              });
+              tableHeight += maxCellHeight + 4;
             });
-            tableHeight += maxCellHeight + 4;
-          });
-          blocks.push({ type: 'table', el: tableEl, height: tableHeight });
+            blocks.push({ type: 'table', el: tableEl, height: tableHeight });
+          } else if (tagName === 'ul' || tagName === 'ol') {
+            const listItems = Array.from(el.querySelectorAll('li'));
+            listItems.forEach((li, index) => {
+              const prefix = tagName === 'ul' ? '• ' : `${index + 1}. `;
+              const runs = getRuns(li);
+              if (runs.length === 0) return;
+              
+              const textHeight = measureRunsHeight(runs, innerWidth - 6, 5);
+              blocks.push({
+                type: 'list-item',
+                el: li,
+                height: textHeight,
+                runs,
+                prefix
+              });
+            });
+          } else {
+            const runs = getRuns(node);
+            if (runs.length === 0) return;
+            const height = measureRunsHeight(runs, innerWidth, 5);
+            blocks.push({ type: 'text', el: node, height, runs });
+          }
         } else {
           const runs = getRuns(node);
           if (runs.length === 0) return;
@@ -754,6 +787,8 @@ export default function App() {
             blockY = drawHTMLTable(tableEl, blockY, innerWidth);
           } else {
             const runs = block.runs || [];
+            const isListItem = block.type === 'list-item';
+            const prefix = block.prefix || '';
             
             interface WordRun {
               text: string;
@@ -775,21 +810,29 @@ export default function App() {
               });
             });
 
-            let currentX = margin + 4;
+            const startX = margin + 4 + (isListItem ? 6 : 0);
+            const wrapWidth = innerWidth - (isListItem ? 6 : 0);
+            let currentX = startX;
+
             doc.setFontSize(10);
             doc.setTextColor(30, 41, 59);
+
+            if (isListItem && prefix) {
+              doc.setFont('Helvetica', 'bold');
+              doc.text(prefix, margin + 4, blockY + 3);
+            }
 
             for (const wr of wordRuns) {
               const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
               doc.setFont('Helvetica', style);
               const wordWidth = doc.getTextWidth(wr.text);
 
-              if (wr.isSpace && currentX === margin + 4) {
+              if (wr.isSpace && currentX === startX) {
                 continue;
               }
 
-              if (currentX + wordWidth > margin + 4 + innerWidth) {
-                currentX = margin + 4;
+              if (currentX + wordWidth > startX + wrapWidth) {
+                currentX = startX;
                 blockY += 5;
               }
 
