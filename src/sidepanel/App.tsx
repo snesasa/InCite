@@ -661,9 +661,59 @@ export default function App() {
         height: number;
         runs?: TextRun[];
         prefix?: string;
+        indentSize?: number;
       }
       const blocks: Block[] = [];
       const childNodes = Array.from(body.childNodes);
+
+      // Recursive helper to parse nested list structures
+      function parseList(
+        listEl: HTMLElement,
+        indentLevel: number,
+        listType: 'ul' | 'ol'
+      ) {
+        const children = Array.from(listEl.childNodes);
+        let itemIndex = 1;
+
+        children.forEach(child => {
+          if (child.nodeType !== Node.ELEMENT_NODE) return;
+          const el = child as HTMLElement;
+          if (el.tagName.toLowerCase() !== 'li') return;
+
+          const prefix = listType === 'ul' ? '• ' : `${itemIndex}. `;
+          itemIndex++;
+
+          // Separate list item text content from any direct nested lists inside it
+          const liClone = el.cloneNode(true) as HTMLElement;
+          const nestedLists = Array.from(liClone.querySelectorAll('ul, ol'));
+          nestedLists.forEach(nl => nl.remove());
+
+          const runs = getRuns(liClone);
+          if (runs.length > 0) {
+            const indentSize = 6 + indentLevel * 6; // 6mm indentation per level
+            const textHeight = measureRunsHeight(runs, innerWidth - indentSize, 5);
+            blocks.push({
+              type: 'list-item',
+              el,
+              height: textHeight,
+              runs,
+              prefix,
+              indentSize
+            });
+          }
+
+          // Recursively find and parse direct nested list structures under this list item
+          const directNestedLists = Array.from(el.childNodes).filter(
+            n => n.nodeType === Node.ELEMENT_NODE &&
+                 ((n as HTMLElement).tagName.toLowerCase() === 'ul' || (n as HTMLElement).tagName.toLowerCase() === 'ol')
+          ) as HTMLElement[];
+
+          directNestedLists.forEach(nestedList => {
+            const nestedType = nestedList.tagName.toLowerCase() as 'ul' | 'ol';
+            parseList(nestedList, indentLevel + 1, nestedType);
+          });
+        });
+      }
 
       childNodes.forEach(node => {
         if (node.nodeType === Node.ELEMENT_NODE) {
@@ -691,21 +741,7 @@ export default function App() {
             });
             blocks.push({ type: 'table', el: tableEl, height: tableHeight });
           } else if (tagName === 'ul' || tagName === 'ol') {
-            const listItems = Array.from(el.querySelectorAll('li'));
-            listItems.forEach((li, index) => {
-              const prefix = tagName === 'ul' ? '• ' : `${index + 1}. `;
-              const runs = getRuns(li);
-              if (runs.length === 0) return;
-              
-              const textHeight = measureRunsHeight(runs, innerWidth - 6, 5);
-              blocks.push({
-                type: 'list-item',
-                el: li,
-                height: textHeight,
-                runs,
-                prefix
-              });
-            });
+            parseList(el, 0, tagName as 'ul' | 'ol');
           } else {
             const runs = getRuns(node);
             if (runs.length === 0) return;
@@ -789,6 +825,7 @@ export default function App() {
             const runs = block.runs || [];
             const isListItem = block.type === 'list-item';
             const prefix = block.prefix || '';
+            const indentSize = block.indentSize || 0;
             
             interface WordRun {
               text: string;
@@ -810,8 +847,8 @@ export default function App() {
               });
             });
 
-            const startX = margin + 4 + (isListItem ? 6 : 0);
-            const wrapWidth = innerWidth - (isListItem ? 6 : 0);
+            const startX = margin + 4 + indentSize;
+            const wrapWidth = innerWidth - indentSize;
             let currentX = startX;
 
             doc.setFontSize(10);
@@ -819,7 +856,7 @@ export default function App() {
 
             if (isListItem && prefix) {
               doc.setFont('Helvetica', 'bold');
-              doc.text(prefix, margin + 4, blockY + 3);
+              doc.text(prefix, startX - 6, blockY + 3);
             }
 
             for (const wr of wordRuns) {
