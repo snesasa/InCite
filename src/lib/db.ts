@@ -12,6 +12,12 @@ class InsightVaultDB extends Dexie {
       insights: 'id, collectionId, conversationId, createdAt, *tags, pinned',
       collections: 'id, name, createdAt',
     });
+
+    // Version 2: adds isCode index for code snippet filtering
+    this.version(2).stores({
+      insights: 'id, collectionId, conversationId, createdAt, *tags, pinned, isCode',
+      collections: 'id, name, createdAt',
+    });
   }
 }
 
@@ -340,7 +346,10 @@ export async function importVault(json: string): Promise<number> {
       previousParagraph: typeof insight.previousParagraph === 'string' ? insight.previousParagraph : '',
       highlightedParagraph: typeof insight.highlightedParagraph === 'string' ? insight.highlightedParagraph : '',
       nextParagraph: typeof insight.nextParagraph === 'string' ? insight.nextParagraph : '',
-      highlightHtml: typeof insight.highlightHtml === 'string' ? insight.highlightHtml : ''
+      highlightHtml: typeof insight.highlightHtml === 'string' ? insight.highlightHtml : '',
+      // Code fields (optional — undefined for pre-existing records)
+      isCode: typeof insight.isCode === 'boolean' ? insight.isCode : undefined,
+      codeLanguage: typeof insight.codeLanguage === 'string' ? insight.codeLanguage : undefined,
     };
 
     if (cleanInsight.id) {

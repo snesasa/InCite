@@ -5,6 +5,7 @@ import {
   getMessageId,
   getContextSnippet,
 } from '../lib/chatgpt-dom';
+import { detectCodeInsight } from '../lib/codeDetection';
 import type { Insight, Collection } from '../types/insight';
 import './content.css';
 
@@ -929,11 +930,29 @@ class SelectionMenu {
   private unsavedInsightIdsSavedThisSession: string[] = [];
   private lastLoadTimestamp = Date.now();
   private failedMatchesSet = new Set<string>();
-  private lastReleaseCoords: { x: number; y: number } | null = null;
+  private inactivityTimeout: ReturnType<typeof setTimeout> | null = null;
+  private isSelecting = false;
 
-  private selectionReleaseListenerRef = (e: Event) => this.handleSelectionRelease(e);
+  private selectionChangeListenerRef = () => this.handleSelectionChange();
+  private keydownListenerRef = (e: KeyboardEvent) => this.handleKeyDown(e);
+  private mousedownListenerRef = () => {
+    this.isSelecting = true;
+    this.hide();
+  };
+  private mouseupListenerRef = () => {
+    this.isSelecting = false;
+    this.handleSelectionChange();
+  };
+  private touchstartListenerRef = () => {
+    this.isSelecting = true;
+    this.hide();
+  };
+  private touchendListenerRef = () => {
+    this.isSelecting = false;
+    this.handleSelectionChange();
+  };
   private clickOutsideListenerRef = (e: MouseEvent) => {
-    if (!this.menuElement || this.menuElement.style.display === 'none') return;
+    if (!this.menuElement || !this.menuElement.classList.contains('insightvault-menu-show')) return;
     const target = e.target as HTMLElement;
     if (!this.menuElement.contains(target)) {
       this.hide();
@@ -986,11 +1005,13 @@ class SelectionMenu {
 
   public destroy() {
     console.log('[InsightVault] Destroying SelectionMenu instance');
-    document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
-    document.removeEventListener('keyup', this.selectionReleaseListenerRef);
-    document.removeEventListener('touchend', this.selectionReleaseListenerRef);
-    document.removeEventListener('dragend', this.selectionReleaseListenerRef);
+    document.removeEventListener('selectionchange', this.selectionChangeListenerRef);
     document.removeEventListener('mousedown', this.clickOutsideListenerRef);
+    document.removeEventListener('keydown', this.keydownListenerRef);
+    document.removeEventListener('mousedown', this.mousedownListenerRef);
+    document.removeEventListener('mouseup', this.mouseupListenerRef);
+    document.removeEventListener('touchstart', this.touchstartListenerRef);
+    document.removeEventListener('touchend', this.touchendListenerRef);
     document.removeEventListener('visibilitychange', this.visibilityChangeListenerRef);
     window.removeEventListener('focus', this.windowFocusListenerRef);
     
@@ -1000,6 +1021,8 @@ class SelectionMenu {
     try {
       chrome.runtime.onMessage.removeListener(this.messageListenerRef);
     } catch (e) {}
+    
+    this.clearInactivityTimer();
     
     if (this.mutationObserver) {
       this.mutationObserver.disconnect();
@@ -1022,10 +1045,12 @@ class SelectionMenu {
 
   private setupSelectionListener() {
     console.log('[InsightVault] Setting up selection listener');
-    document.addEventListener('mouseup', this.selectionReleaseListenerRef);
-    document.addEventListener('keyup', this.selectionReleaseListenerRef);
-    document.addEventListener('touchend', this.selectionReleaseListenerRef);
-    document.addEventListener('dragend', this.selectionReleaseListenerRef);
+    document.addEventListener('selectionchange', this.selectionChangeListenerRef);
+    document.addEventListener('keydown', this.keydownListenerRef);
+    document.addEventListener('mousedown', this.mousedownListenerRef);
+    document.addEventListener('mouseup', this.mouseupListenerRef);
+    document.addEventListener('touchstart', this.touchstartListenerRef);
+    document.addEventListener('touchend', this.touchendListenerRef);
   }
 
   private setupClickOutsideListener() {
@@ -1378,13 +1403,15 @@ class SelectionMenu {
     }
   }
 
-  private handleSelectionRelease(e?: Event) {
+  private handleSelectionChange() {
     if (!isContextValid()) {
-      document.removeEventListener('mouseup', this.selectionReleaseListenerRef);
-      document.removeEventListener('keyup', this.selectionReleaseListenerRef);
-      document.removeEventListener('touchend', this.selectionReleaseListenerRef);
-      document.removeEventListener('dragend', this.selectionReleaseListenerRef);
+      document.removeEventListener('selectionchange', this.selectionChangeListenerRef);
       document.removeEventListener('mousedown', this.clickOutsideListenerRef);
+      document.removeEventListener('keydown', this.keydownListenerRef);
+      document.removeEventListener('mousedown', this.mousedownListenerRef);
+      document.removeEventListener('mouseup', this.mouseupListenerRef);
+      document.removeEventListener('touchstart', this.touchstartListenerRef);
+      document.removeEventListener('touchend', this.touchendListenerRef);
       if (this.mutationObserver) {
         this.mutationObserver.disconnect();
       }
@@ -1394,19 +1421,44 @@ class SelectionMenu {
       return;
     }
     if (this.isGlowing) return;
+    if (this.isSelecting) return; // Skip if still dragging
 
-    if (e) {
-      if (e instanceof MouseEvent) {
-        this.lastReleaseCoords = { x: e.pageX, y: e.pageY };
-      } else if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent && e.changedTouches && e.changedTouches.length > 0) {
-        this.lastReleaseCoords = { x: e.changedTouches[0].pageX, y: e.changedTouches[0].pageY };
-      }
-    } else {
-      this.lastReleaseCoords = null;
+    if (this.updateTimeout) {
+      clearTimeout(this.updateTimeout);
     }
 
+    this.updateTimeout = setTimeout(() => {
+      this.processSelection();
+    }, 150);
+  }
+
+  private handleKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      this.hide();
+      window.getSelection()?.removeAllRanges();
+    }
+  }
+
+  private startInactivityTimer(delay = 6000) {
+    this.clearInactivityTimer();
+    this.inactivityTimeout = setTimeout(() => {
+      this.hide();
+      window.getSelection()?.removeAllRanges();
+    }, delay);
+  }
+
+  private clearInactivityTimer() {
+    if (this.inactivityTimeout) {
+      clearTimeout(this.inactivityTimeout);
+      this.inactivityTimeout = null;
+    }
+  }
+
+  private processSelection() {
+    if (this.isGlowing) return;
+
     const selection = window.getSelection();
-    const text = selection?.toString().trim() ?? '';
+    const text = (selection?.toString() ?? '').trim();
 
     if (!text || !selection || selection.rangeCount === 0) {
       if (this.previousSelectedText) {
@@ -1422,28 +1474,19 @@ class SelectionMenu {
 
     this.previousSelectedText = text;
 
-    if (this.updateTimeout) {
-      clearTimeout(this.updateTimeout);
-    }
-
-    this.updateTimeout = setTimeout(() => {
-      this.updateMenuForSelection();
-    }, 50);
-  }
-
-  private updateMenuForSelection() {
-    if (this.isGlowing) return;
-
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-
     const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
+    const rects = range.getClientRects();
+    if (rects.length === 0) return;
+    const lastRect = rects[rects.length - 1];
 
     const anchorEl = range.commonAncestorContainer;
+    const anchorElElement = anchorEl instanceof HTMLElement ? anchorEl : anchorEl.parentElement;
     if (
-      anchorEl instanceof HTMLElement &&
-      anchorEl.closest('#insightvault-root, #insightvault-toast-container, .insightvault-menu')
+      anchorElElement && (
+        anchorElElement.closest('#insightvault-root, #insightvault-toast-container, #insightvault-modal-overlay, .insightvault-menu') ||
+        anchorElElement.tagName === 'INPUT' ||
+        anchorElElement.tagName === 'TEXTAREA'
+      )
     ) {
       return;
     }
@@ -1468,7 +1511,7 @@ class SelectionMenu {
     const isAlreadyBookmarked = this.bookmarkedInsights.some(
       (insight) =>
         insight.messageId === this.messageId &&
-        insight.highlightText.trim() === this.selectedText.trim()
+        (insight.highlightText || '').trim() === this.selectedText.trim()
     );
 
     if (isAlreadyBookmarked) {
@@ -1476,20 +1519,53 @@ class SelectionMenu {
       return;
     }
 
-    if (this.lastReleaseCoords) {
-      // Position it slightly offset from the mouse/finger release coordinates
-      // Y - 45px (slightly above the mouse) and X - 45px (centered relative to button width)
-      this.position = {
-        top: Math.max(10, this.lastReleaseCoords.y - 45),
-        left: Math.max(10, this.lastReleaseCoords.x - 45),
-      };
-    } else {
-      // Fallback if keyboard selected (keyup)
-      this.position = {
-        top: Math.max(10, rect.top + window.scrollY - 60),
-        left: Math.max(10, rect.left + window.scrollX - 50),
-      };
+    const bubbleWidth = 112;
+    const bubbleHeight = 36;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    let targetTop = 0;
+    let targetLeft = 0;
+    let positioned = false;
+
+    // Candidate 1: Right of selection end (centered vertically with last line)
+    const rightLeft = lastRect.right + 8;
+    const rightTop = lastRect.bottom - lastRect.height / 2 - bubbleHeight / 2;
+    if (
+      rightLeft + bubbleWidth < viewportWidth - 16 &&
+      rightTop > 8 &&
+      rightTop + bubbleHeight < viewportHeight - 8
+    ) {
+      targetLeft = rightLeft;
+      targetTop = rightTop;
+      positioned = true;
     }
+
+    // Candidate 2: Below selection end (aligned right edge)
+    if (!positioned) {
+      const belowLeft = lastRect.right - bubbleWidth;
+      const belowTop = lastRect.bottom + 8;
+      if (
+        belowLeft > 16 &&
+        belowTop + bubbleHeight < viewportHeight - 16
+      ) {
+        targetLeft = belowLeft;
+        targetTop = belowTop;
+        positioned = true;
+      }
+    }
+
+    // Candidate 3: Above selection (aligned right edge) - Fallback
+    if (!positioned) {
+      targetLeft = Math.max(16, Math.min(viewportWidth - bubbleWidth - 16, lastRect.right - bubbleWidth));
+      targetTop = Math.max(8, lastRect.top - bubbleHeight - 8);
+    }
+
+    // Absolute positioning page coordinates
+    this.position = {
+      top: targetTop + window.scrollY,
+      left: targetLeft + window.scrollX,
+    };
 
     this.show();
   }
@@ -1498,12 +1574,11 @@ class SelectionMenu {
     if (!this.menuElement) {
       this.menuElement = document.createElement('div');
       this.menuElement.id = 'insightvault-menu';
-      this.menuElement.className = 'insightvault-menu';
+      this.menuElement.className = 'insightvault-menu insightvault-menu-hide';
       document.body.appendChild(this.menuElement);
 
       this.menuElement.innerHTML = `
         <button class="insightvault-menu-btn insightvault-menu-primary" id="insightvault-open-modal-btn" title="Save highlight/bookmark">
-          <span class="insightvault-icon">✓</span>
           Save Insight
         </button>
       `;
@@ -1514,6 +1589,14 @@ class SelectionMenu {
         this.hide();
         this.showModal();
       });
+
+      this.menuElement.addEventListener('mouseenter', () => {
+        this.clearInactivityTimer();
+      });
+
+      this.menuElement.addEventListener('mouseleave', () => {
+        this.startInactivityTimer(3000);
+      });
     }
 
     if (this.position) {
@@ -1521,14 +1604,20 @@ class SelectionMenu {
       this.menuElement.style.left = `${this.position.left}px`;
     }
 
-    this.menuElement.style.display = 'flex';
+    this.menuElement.classList.remove('insightvault-menu-hide');
+    void this.menuElement.offsetWidth; // Force reflow
+    this.menuElement.classList.add('insightvault-menu-show');
+
+    this.startInactivityTimer(6000);
   }
 
   private hide() {
-    if (this.menuElement) {
-      this.menuElement.style.display = 'none';
+    if (this.menuElement && this.menuElement.classList.contains('insightvault-menu-show')) {
+      this.menuElement.classList.remove('insightvault-menu-show');
+      this.menuElement.classList.add('insightvault-menu-hide');
     }
     this.position = null;
+    this.clearInactivityTimer();
   }
 
   private showModal() {
@@ -1725,20 +1814,20 @@ class SelectionMenu {
     };
 
     try {
-      let highlightApplied = false;
-
       if (doHighlight && !isInsideEditable(this.currentRange.commonAncestorContainer)) {
         try {
           highlightRange(this.currentRange, uniqueSelectionId);
           await saveLocalHighlight(this.conversationId, selectionObj);
           this.localHighlights.push(selectionObj);
-          highlightApplied = true;
         } catch (domErr) {
           console.warn('[InsightVault] DOM highlighting failed, skipping visual span:', domErr);
         }
       }
 
       if (doBookmark) {
+        // Detect if the selection is a code snippet and identify its language
+        const { isCode, language: codeLanguage } = detectCodeInsight(this.selectedText, this.selectedHtml);
+
         const newInsight: Insight = {
           title,
           highlightText: this.selectedText,
@@ -1760,7 +1849,9 @@ class SelectionMenu {
           contextAfter,
           previousParagraph,
           highlightedParagraph,
-          nextParagraph
+          nextParagraph,
+          isCode,
+          codeLanguage: isCode ? codeLanguage : undefined,
         };
 
         const insightId = await saveInsightViaBackground(newInsight);
@@ -1780,11 +1871,7 @@ class SelectionMenu {
 
       this.hide();
 
-      const toastMsg =
-        doHighlight && highlightApplied
-          ? 'Saved to vault'
-          : 'Bookmark saved';
-      showToast(toastMsg);
+      showToast('Saved ✓', 1500);
 
     } catch (error) {
       console.error('[InsightVault] Failed to save:', error);
@@ -1849,6 +1936,16 @@ class SelectionMenu {
     }
 
     this.isGlowing = true;
+
+    // Safety net: always reset isGlowing after 12 seconds regardless of what happens
+    const glowSafetyTimeout = setTimeout(() => {
+      if (this.isGlowing) {
+        console.warn('[InsightVault] isGlowing safety timeout triggered — resetting stuck glow state');
+        this.isGlowing = false;
+      }
+    }, 12000);
+
+    try {
 
     if (this.lastGlowedSpans.length > 0) {
       this.lastGlowedSpans.forEach(span => span.classList.remove('insightvault-glow-active'));
@@ -2124,15 +2221,33 @@ class SelectionMenu {
         this.isGlowing = false;
       }, 2400);
     }
+    } catch (err) {
+      console.error('[InsightVault] Error in scrollToAndGlowSelection:', err);
+      this.isGlowing = false;
+    } finally {
+      clearTimeout(glowSafetyTimeout);
+    }
   }
 }
 
+let isLocalMounted = false;
+
 function mount() {
+  if (isLocalMounted) return;
   console.log('[InsightVault] Attempting to mount');
 
-  if (document.getElementById('insightvault-root')) {
-    console.log('[InsightVault] Already mounted, skipping');
-    return;
+  // Clean up any existing elements from previous/orphaned installations
+  const existingRoot = document.getElementById('insightvault-root');
+  if (existingRoot) {
+    existingRoot.remove();
+  }
+  const existingMenu = document.getElementById('insightvault-menu');
+  if (existingMenu) {
+    existingMenu.remove();
+  }
+  const existingModal = document.getElementById('insightvault-modal-overlay');
+  if (existingModal) {
+    existingModal.remove();
   }
 
   if ((window as any).__insightvault_instance__) {
@@ -2150,6 +2265,7 @@ function mount() {
     document.body.appendChild(root);
 
     (window as any).__insightvault_instance__ = new SelectionMenu();
+    isLocalMounted = true;
     console.log('[InsightVault] SelectionMenu initialized successfully');
   } catch (error) {
     console.error('[InsightVault] Failed to mount:', error);
@@ -2159,7 +2275,5 @@ function mount() {
 mount();
 
 document.addEventListener('DOMContentLoaded', () => {
-  if (!document.getElementById('insightvault-root')) {
-    mount();
-  }
+  mount();
 });

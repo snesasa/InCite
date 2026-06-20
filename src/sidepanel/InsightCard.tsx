@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Insight, Collection } from '../types/insight';
+import CodeBlock from './CodeBlock';
 
 function timeAgo(timestampStr: string): string {
   const timestamp = new Date(timestampStr).getTime();
@@ -154,8 +155,15 @@ export default function InsightCard({
         </div>
       )}
 
-      {/* Highlighted text quote */}
-      {insight.highlightHtml ? (
+      {/* Highlighted text / code quote */}
+      {insight.isCode ? (
+        <CodeBlock
+          highlightText={insight.highlightText}
+          highlightHtml={insight.highlightHtml}
+          language={insight.codeLanguage}
+          compact={true}
+        />
+      ) : insight.highlightHtml ? (
         <div 
           className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic insightvault-rich-content"
           dangerouslySetInnerHTML={{ __html: insight.highlightHtml }} 

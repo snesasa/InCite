@@ -241,3 +241,254 @@ body,
   margin: 0 !important;
   display: inline !important;
 }
+
+/* ── Code block layout ───────────────────────────────────────────────────── */
+.insightvault-rich-content pre {
+  background-color: #0f172a !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 8px !important;
+  padding: 14px 16px !important;
+  margin: 10px 0 !important;
+  overflow-x: auto !important;
+  white-space: pre !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+
+.insightvault-rich-content pre code,
+.insightvault-rich-content code {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, monospace !important;
+  font-size: 12px !important;
+  color: #e2e8f0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  white-space: pre !important;
+}
+
+/* Inline code (not inside pre) */
+.insightvault-rich-content :not(pre) > code {
+  background-color: #1e293b !important;
+  color: #7dd3fc !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+}
+
+/* Language label emitted by ChatGPT (div.bg-token-surface-primary or similar) */
+.insightvault-rich-content pre > div:first-child {
+  color: #64748b !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  margin-bottom: 8px !important;
+  font-family: inherit !important;
+}
+
+/* ── highlight.js token colours (matching ChatGPT's hljs theme) ─────────── */
+.insightvault-rich-content .hljs-comment,
+.insightvault-rich-content .hljs-quote {
+  color: #64748b !important;
+  font-style: italic !important;
+}
+
+.insightvault-rich-content .hljs-keyword,
+.insightvault-rich-content .hljs-selector-tag,
+.insightvault-rich-content .hljs-addition {
+  color: #c084fc !important; /* violet-400 */
+  font-weight: 600 !important;
+}
+
+.insightvault-rich-content .hljs-number,
+.insightvault-rich-content .hljs-literal,
+.insightvault-rich-content .hljs-variable,
+.insightvault-rich-content .hljs-template-variable,
+.insightvault-rich-content .hljs-tag .hljs-attr {
+  color: #38bdf8 !important; /* sky-400 */
+}
+
+.insightvault-rich-content .hljs-string,
+.insightvault-rich-content .hljs-regexp,
+.insightvault-rich-content .hljs-template-tag,
+.insightvault-rich-content .hljs-addition {
+  color: #34d399 !important; /* emerald-400 */
+}
+
+.insightvault-rich-content .hljs-title,
+.insightvault-rich-content .hljs-title.class_,
+.insightvault-rich-content .hljs-title.function_ {
+  color: #60a5fa !important; /* blue-400 */
+}
+
+.insightvault-rich-content .hljs-built_in,
+.insightvault-rich-content .hljs-builtin-name {
+  color: #2dd4bf !important; /* teal-400 */
+}
+
+.insightvault-rich-content .hljs-params,
+.insightvault-rich-content .hljs-attr {
+  color: #fb923c !important; /* orange-400 */
+}
+
+.insightvault-rich-content .hljs-type,
+.insightvault-rich-content .hljs-class .hljs-title {
+  color: #a78bfa !important; /* violet-400 */
+}
+
+.insightvault-rich-content .hljs-symbol,
+.insightvault-rich-content .hljs-bullet,
+.insightvault-rich-content .hljs-link {
+  color: #f472b6 !important; /* pink-400 */
+}
+
+.insightvault-rich-content .hljs-deletion,
+.insightvault-rich-content .hljs-meta {
+  color: #f87171 !important; /* red-400 */
+}
+
+.insightvault-rich-content .hljs-emphasis {
+  font-style: italic !important;
+}
+
+.insightvault-rich-content .hljs-strong {
+  font-weight: bold !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CodeBlock Component — Premium dark editor-style code display
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.iv-code-block {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #21262d;
+  background-color: #0d1117;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+/* Header bar */
+.iv-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background-color: #161b22;
+  border-bottom: 1px solid #21262d;
+  min-height: 34px;
+  gap: 8px;
+}
+
+/* Language badge */
+.iv-code-lang-badge {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7dd3fc; /* sky-300 */
+  background-color: rgba(125, 211, 252, 0.1);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 5px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Copy button */
+.iv-code-copy-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  color: #8b949e;
+  background: transparent;
+  border: 1px solid #30363d;
+  border-radius: 5px;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.iv-code-copy-btn:hover {
+  color: #e6edf3;
+  border-color: #484f58;
+  background-color: #21262d;
+}
+
+.iv-code-copy-btn:active {
+  transform: scale(0.96);
+}
+
+.iv-code-copy-btn--copied {
+  color: #3fb950 !important; /* green-400 */
+  border-color: rgba(63, 185, 80, 0.4) !important;
+  background-color: rgba(63, 185, 80, 0.08) !important;
+}
+
+/* Code body — scrollable container */
+.iv-code-body {
+  overflow-x: auto;
+  padding: 0;
+  background-color: #0d1117;
+  /* Thin scrollbar for a clean look */
+  scrollbar-width: thin;
+  scrollbar-color: #30363d transparent;
+}
+
+.iv-code-body::-webkit-scrollbar {
+  height: 5px;
+}
+
+.iv-code-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.iv-code-body::-webkit-scrollbar-thumb {
+  background-color: #30363d;
+  border-radius: 3px;
+}
+
+/* The actual <pre> element inside the body */
+.iv-code-pre {
+  margin: 0 !important;
+  padding: 14px 16px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, 'Courier New', monospace !important;
+  font-size: inherit !important;
+  line-height: 1.65 !important;
+  white-space: pre !important;
+  overflow: visible !important;
+  /* Override any Tailwind resets */
+  min-width: 0;
+}
+
+.iv-code-pre code {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  color: #e6edf3 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  white-space: pre !important;
+}
+
+/* Override insightvault-rich-content's pre/code defaults inside CodeBlock
+   so hljs colours still apply but the container styles don't conflict */
+.iv-code-pre.insightvault-rich-content pre,
+.iv-code-block .insightvault-rich-content pre {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}

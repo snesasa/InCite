@@ -13,6 +13,8 @@ import {
 } from '../lib/db';
 import type { Insight, Collection } from '../types/insight';
 import InsightCard from './InsightCard';
+import CodeBlock from './CodeBlock';
+import { getLanguageLabel } from '../lib/codeDetection';
 import { jsPDF } from 'jspdf';
 
 // Clean SVG Icons for a premium feel
@@ -474,24 +476,53 @@ export default function App() {
       text: string;
       isBold: boolean;
       isItalic: boolean;
+      color?: [number, number, number];
     }
 
-    // Extract inline text runs with style information from DOM node
+    // Extract inline text runs with style and syntax color information from DOM node
     function getRuns(node: Node): TextRun[] {
       const runs: TextRun[] = [];
-      function traverse(n: Node, isBold = false, isItalic = false) {
+      
+      function getClassColor(classes: string): [number, number, number] | undefined {
+        if (!classes) return undefined;
+        const list = classes.split(/\s+/);
+        for (const cls of list) {
+          if (cls === 'hljs-comment' || cls === 'hljs-quote') return [100, 116, 139]; // slate-500
+          if (cls === 'hljs-keyword' || cls === 'hljs-selector-tag') return [217, 70, 239]; // magenta/purple
+          if (cls === 'hljs-number' || cls === 'hljs-literal' || cls === 'hljs-variable') return [14, 165, 233]; // sky blue
+          if (cls === 'hljs-string' || cls === 'hljs-regexp') return [16, 185, 129]; // emerald green
+          if (cls === 'hljs-title' || cls.startsWith('hljs-title')) return [37, 99, 235]; // blue
+          if (cls === 'hljs-built_in') return [13, 148, 136]; // teal
+          if (cls === 'hljs-params' || cls === 'hljs-attr') return [249, 115, 22]; // orange
+          if (cls === 'hljs-type') return [99, 102, 241]; // indigo
+        }
+        return undefined;
+      }
+
+      function traverse(n: Node, isBold = false, isItalic = false, parentColor?: [number, number, number]) {
         if (n.nodeType === Node.TEXT_NODE) {
           const text = n.textContent || '';
           if (text) {
-            runs.push({ text, isBold, isItalic });
+            runs.push({ text, isBold, isItalic, color: parentColor });
           }
         } else if (n.nodeType === Node.ELEMENT_NODE) {
           const el = n as HTMLElement;
           const tagName = el.tagName.toLowerCase();
-          const bold = isBold || tagName === 'strong' || tagName === 'b';
-          const italic = isItalic || tagName === 'em' || tagName === 'i';
+          
+          let bold = isBold || tagName === 'strong' || tagName === 'b';
+          let italic = isItalic || tagName === 'em' || tagName === 'i';
+          
+          if (el.classList.contains('hljs-comment')) {
+            italic = true;
+          }
+          if (el.classList.contains('hljs-keyword')) {
+            bold = true;
+          }
+
+          const elColor = getClassColor(el.className) || parentColor;
+
           for (let i = 0; i < el.childNodes.length; i++) {
-            traverse(el.childNodes[i], bold, italic);
+            traverse(el.childNodes[i], bold, italic, elColor);
           }
         }
       }
@@ -499,11 +530,12 @@ export default function App() {
       return runs;
     }
 
-    // Measure wrapped height of a paragraph of text runs
+    // Measure wrapped height of a paragraph of text runs, preserving explicit newlines
     function measureRunsHeight(
       runs: TextRun[],
       width: number,
-      lineHeight: number
+      lineHeight: number,
+      isCode = false
     ): number {
       let currentX = 0;
       let height = lineHeight;
@@ -512,31 +544,51 @@ export default function App() {
         isBold: boolean;
         isItalic: boolean;
         isSpace: boolean;
+        isNewline?: boolean;
       }
       const wordRuns: WordRun[] = [];
       for (const run of runs) {
-        const parts = run.text.split(/(\s+)/);
-        for (const part of parts) {
-          if (!part) continue;
-          wordRuns.push({
-            text: part,
-            isBold: run.isBold,
-            isItalic: run.isItalic,
-            isSpace: /^\s+$/.test(part)
-          });
-        }
+        const lines = run.text.split('\n');
+        lines.forEach((line, lineIdx) => {
+          if (lineIdx > 0) {
+            wordRuns.push({
+              text: '\n',
+              isBold: run.isBold,
+              isItalic: run.isItalic,
+              isSpace: true,
+              isNewline: true
+            });
+          }
+          const parts = line.split(/(\s+)/);
+          for (const part of parts) {
+            if (!part) continue;
+            wordRuns.push({
+              text: part,
+              isBold: run.isBold,
+              isItalic: run.isItalic,
+              isSpace: /^\s+$/.test(part)
+            });
+          }
+        });
       }
       for (const wr of wordRuns) {
+        if (wr.isNewline) {
+          currentX = 0;
+          height += lineHeight;
+          continue;
+        }
+        
         const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
         doc.setFont('Helvetica', style);
         const wordWidth = doc.getTextWidth(wr.text);
-        if (wr.isSpace && currentX === 0) {
+        
+        if (!isCode && wr.isSpace && currentX === 0) {
           continue;
         }
         if (currentX + wordWidth > width) {
           currentX = 0;
           height += lineHeight;
-          if (wr.isSpace) {
+          if (!isCode && wr.isSpace) {
             continue;
           }
         }
@@ -662,6 +714,7 @@ export default function App() {
         runs?: TextRun[];
         prefix?: string;
         indentSize?: number;
+        isCode?: boolean;
       }
       const blocks: Block[] = [];
       const childNodes = Array.from(body.childNodes);
@@ -683,7 +736,6 @@ export default function App() {
           const prefix = listType === 'ul' ? '• ' : `${itemIndex}. `;
           itemIndex++;
 
-          // Separate list item text content from any direct nested lists inside it
           const liClone = el.cloneNode(true) as HTMLElement;
           const nestedLists = Array.from(liClone.querySelectorAll('ul, ol'));
           nestedLists.forEach(nl => nl.remove());
@@ -702,7 +754,6 @@ export default function App() {
             });
           }
 
-          // Recursively find and parse direct nested list structures under this list item
           const directNestedLists = Array.from(el.childNodes).filter(
             n => n.nodeType === Node.ELEMENT_NODE &&
                  ((n as HTMLElement).tagName.toLowerCase() === 'ul' || (n as HTMLElement).tagName.toLowerCase() === 'ol')
@@ -742,16 +793,21 @@ export default function App() {
             blocks.push({ type: 'table', el: tableEl, height: tableHeight });
           } else if (tagName === 'ul' || tagName === 'ol') {
             parseList(el, 0, tagName as 'ul' | 'ol');
+          } else if (tagName === 'pre' || tagName === 'code' || el.querySelector('pre, code') !== null) {
+            const runs = getRuns(node);
+            if (runs.length === 0) return;
+            const height = measureRunsHeight(runs, innerWidth, 5, true);
+            blocks.push({ type: 'text', el: node, height, runs, isCode: true });
           } else {
             const runs = getRuns(node);
             if (runs.length === 0) return;
-            const height = measureRunsHeight(runs, innerWidth, 5);
+            const height = measureRunsHeight(runs, innerWidth, 5, false);
             blocks.push({ type: 'text', el: node, height, runs });
           }
         } else {
           const runs = getRuns(node);
           if (runs.length === 0) return;
-          const height = measureRunsHeight(runs, innerWidth, 5);
+          const height = measureRunsHeight(runs, innerWidth, 5, false);
           blocks.push({ type: 'text', el: node, height, runs });
         }
       });
@@ -826,23 +882,40 @@ export default function App() {
             const isListItem = block.type === 'list-item';
             const prefix = block.prefix || '';
             const indentSize = block.indentSize || 0;
+            const isCode = block.isCode || false;
             
             interface WordRun {
               text: string;
               isBold: boolean;
               isItalic: boolean;
               isSpace: boolean;
+              isNewline?: boolean;
+              color?: [number, number, number];
             }
             const wordRuns: WordRun[] = [];
             runs.forEach(run => {
-              const parts = run.text.split(/(\s+)/);
-              parts.forEach(part => {
-                if (!part) return;
-                wordRuns.push({
-                  text: part,
-                  isBold: run.isBold,
-                  isItalic: run.isItalic,
-                  isSpace: /^\s+$/.test(part)
+              const lines = run.text.split('\n');
+              lines.forEach((line, lineIdx) => {
+                if (lineIdx > 0) {
+                  wordRuns.push({
+                    text: '\n',
+                    isBold: run.isBold,
+                    isItalic: run.isItalic,
+                    isSpace: true,
+                    isNewline: true,
+                    color: run.color
+                  });
+                }
+                const parts = line.split(/(\s+)/);
+                parts.forEach(part => {
+                  if (!part) return;
+                  wordRuns.push({
+                    text: part,
+                    isBold: run.isBold,
+                    isItalic: run.isItalic,
+                    isSpace: /^\s+$/.test(part),
+                    color: run.color
+                  });
                 });
               });
             });
@@ -860,11 +933,24 @@ export default function App() {
             }
 
             for (const wr of wordRuns) {
+              if (wr.isNewline) {
+                currentX = startX;
+                blockY += 5;
+                continue;
+              }
+
               const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
               doc.setFont('Helvetica', style);
+              
+              if (wr.color) {
+                doc.setTextColor(wr.color[0], wr.color[1], wr.color[2]);
+              } else {
+                doc.setTextColor(30, 41, 59);
+              }
+
               const wordWidth = doc.getTextWidth(wr.text);
 
-              if (wr.isSpace && currentX === startX) {
+              if (!isCode && wr.isSpace && currentX === startX) {
                 continue;
               }
 
@@ -958,10 +1044,84 @@ export default function App() {
         y += 5;
       }
 
-      const highlightContent = insight.highlightHtml || insight.highlightText;
-      y = drawCalloutBox('Highlighted Insight', highlightContent, y, false);
+      if (insight.isCode) {
+        // ── Code block PDF renderer ──────────────────────────────────────────
+        const langLabel = getLanguageLabel(insight.codeLanguage || '');
+        const codeText = insight.highlightText;
+        const codeLines = codeText.split('\n');
 
-      y += 12;
+        const codeFontSize = 8.5;
+        const codeLineHeight = 4.2;
+        const codePaddingH = 5;
+        const codePaddingV = 4;
+        const headerHeight = 7;
+        const innerCodeWidth = maxLineWidth - 2;
+
+        // Measure total height
+        let totalCodeHeight = headerHeight + codePaddingV;
+        doc.setFontSize(codeFontSize);
+        doc.setFont('Courier', 'normal');
+        for (const line of codeLines) {
+          const wrapped = doc.splitTextToSize(line || ' ', innerCodeWidth - codePaddingH * 2);
+          totalCodeHeight += wrapped.length * codeLineHeight;
+        }
+        totalCodeHeight += codePaddingV;
+
+        if (y + totalCodeHeight > pageHeight - margin) {
+          doc.addPage();
+          y = margin;
+        }
+
+        // Label
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(20, 184, 166); // teal-500
+        doc.text('CODE SNIPPET', margin, y + 4);
+        y += 6;
+
+        const boxTop = y;
+
+        // Dark background
+        doc.saveGraphicsState();
+        doc.setFillColor(13, 17, 23); // #0d1117
+        doc.roundedRect(margin, boxTop, maxLineWidth, totalCodeHeight, 2, 2, 'F');
+
+        // Header strip
+        doc.setFillColor(22, 27, 34); // slightly lighter
+        doc.roundedRect(margin, boxTop, maxLineWidth, headerHeight, 2, 2, 'F');
+        doc.rect(margin, boxTop + headerHeight / 2, maxLineWidth, headerHeight / 2, 'F'); // square off bottom
+
+        // Language label in header
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(125, 211, 252); // sky-300
+        doc.text(langLabel || 'Code', margin + codePaddingH, boxTop + 4.5);
+        doc.restoreGraphicsState();
+
+        // Code lines
+        let codeY = boxTop + headerHeight + codePaddingV;
+        doc.setFont('Courier', 'normal');
+        doc.setFontSize(codeFontSize);
+        doc.setTextColor(226, 232, 240); // slate-200
+
+        for (const line of codeLines) {
+          const wrapped = doc.splitTextToSize(line || ' ', innerCodeWidth - codePaddingH * 2);
+          for (const wrappedLine of wrapped) {
+            if (codeY > pageHeight - margin - codeLineHeight) {
+              doc.addPage();
+              codeY = margin;
+            }
+            doc.text(wrappedLine, margin + codePaddingH, codeY);
+            codeY += codeLineHeight;
+          }
+        }
+
+        y = boxTop + totalCodeHeight + 12;
+      } else {
+        const highlightContent = insight.highlightHtml || insight.highlightText;
+        y = drawCalloutBox('Highlighted Insight', highlightContent, y, false);
+        y += 12;
+      }
     });
 
     const cleanFilename = viewName
@@ -1710,7 +1870,13 @@ export default function App() {
               {/* Highlighted Insight */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[9px] uppercase font-bold tracking-wider text-teal-600">Highlighted Insight</span>
-                {viewingContextInsight.highlightHtml ? (
+                {viewingContextInsight.isCode ? (
+                  <CodeBlock
+                    highlightText={viewingContextInsight.highlightText}
+                    highlightHtml={viewingContextInsight.highlightHtml}
+                    language={viewingContextInsight.codeLanguage}
+                  />
+                ) : viewingContextInsight.highlightHtml ? (
                   <div 
                     className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 insightvault-rich-content"
                     dangerouslySetInnerHTML={{ __html: viewingContextInsight.highlightHtml }}
@@ -1835,7 +2001,13 @@ export default function App() {
                         {/* Highlighted Insight */}
                         <div className="flex flex-col gap-1.5 mt-1">
                           <span className="text-[9px] uppercase font-bold tracking-wider text-teal-700">Highlighted Insight</span>
-                          {insight.highlightHtml ? (
+                          {insight.isCode ? (
+                            <CodeBlock
+                              highlightText={insight.highlightText}
+                              highlightHtml={insight.highlightHtml}
+                              language={insight.codeLanguage}
+                            />
+                          ) : insight.highlightHtml ? (
                             <div 
                               className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold insightvault-rich-content"
                               dangerouslySetInnerHTML={{ __html: insight.highlightHtml }}

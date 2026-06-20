@@ -27,6 +27,9 @@ export interface Insight {
   previousParagraph?: string;
   highlightedParagraph?: string;
   nextParagraph?: string;
+  // Code insight fields
+  isCode?: boolean;        // true when the insight is a saved code snippet
+  codeLanguage?: string;   // e.g. "javascript", "python", "sql", "" (unknown)
 }
 
 export type SaveMode = 'highlight' | 'bookmark' | 'both';
