@@ -935,7 +935,11 @@ class SelectionMenu {
 
   private selectionChangeListenerRef = () => this.handleSelectionChange();
   private keydownListenerRef = (e: KeyboardEvent) => this.handleKeyDown(e);
-  private mousedownListenerRef = () => {
+  private mousedownListenerRef = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (this.menuElement && this.menuElement.contains(target)) {
+      return;
+    }
     this.isSelecting = true;
     this.hide();
   };
@@ -943,7 +947,11 @@ class SelectionMenu {
     this.isSelecting = false;
     this.handleSelectionChange();
   };
-  private touchstartListenerRef = () => {
+  private touchstartListenerRef = (e: TouchEvent) => {
+    const target = e.target as HTMLElement;
+    if (this.menuElement && this.menuElement.contains(target)) {
+      return;
+    }
     this.isSelecting = true;
     this.hide();
   };
@@ -1456,6 +1464,11 @@ class SelectionMenu {
 
   private processSelection() {
     if (this.isGlowing) return;
+
+    const modalOverlay = document.getElementById('insightvault-modal-overlay');
+    if (modalOverlay && modalOverlay.style.display === 'flex') {
+      return;
+    }
 
     const selection = window.getSelection();
     const text = (selection?.toString() ?? '').trim();
