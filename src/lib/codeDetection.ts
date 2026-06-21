@@ -232,15 +232,24 @@ export function detectCodeInsight(
   highlightText: string,
   highlightHtml?: string,
 ): CodeDetectionResult {
-  // 1. ChatGPT annotated HTML with language class
   if (highlightHtml) {
+    const hasCodeBlock = htmlContainsCodeBlock(highlightHtml);
+    const hasTextBlocks = /<p[\s>]|<h[1-6][\s>]|<ul[\s>]|<ol[\s>]/i.test(highlightHtml);
+
+    // If it has BOTH text blocks and a code block, treat it as mixed rich text, NOT pure code.
+    // This prevents the entire mixed selection from being forced into a dark CodeBlock container.
+    if (hasCodeBlock && hasTextBlocks) {
+      return { isCode: false, language: '' };
+    }
+
+    // 1. ChatGPT annotated HTML with language class
     const lang = extractLanguageFromHtml(highlightHtml);
     if (lang !== null) {
       return { isCode: true, language: lang };
     }
 
     // 2. HTML has code block structure but no language annotation
-    if (htmlContainsCodeBlock(highlightHtml)) {
+    if (hasCodeBlock) {
       // Try heuristics on the raw text to recover the language
       const heuristic = detectByHeuristics(highlightText);
       return { isCode: true, language: heuristic.language };
