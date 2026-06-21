@@ -1514,7 +1514,32 @@ class SelectionMenu {
     try {
       const container = document.createElement('div');
       container.appendChild(this.currentRange.cloneContents());
-      this.selectedHtml = container.innerHTML;
+      let html = container.innerHTML;
+
+      // Walk up the DOM to preserve immediate formatting tags for tight selections
+      let node: Node | null = this.currentRange.commonAncestorContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        node = node.parentNode;
+      }
+      
+      const preserveTags = [
+        'strong', 'b', 'em', 'i', 'u', 's', 'code', 
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 
+        'li', 'ul', 'ol', 'blockquote', 'pre',
+        'th', 'td', 'tr', 'table', 'tbody', 'thead'
+      ];
+
+      while (node && node instanceof HTMLElement && !node.hasAttribute('data-message-id') && node.id !== 'insightvault-root') {
+        const tagName = node.tagName.toLowerCase();
+        if (preserveTags.includes(tagName)) {
+           const clone = node.cloneNode(false) as HTMLElement;
+           clone.innerHTML = html;
+           html = clone.outerHTML;
+        }
+        node = node.parentNode;
+      }
+      
+      this.selectedHtml = html;
     } catch (err) {
       console.error('[InsightVault] Failed to capture HTML of selection:', err);
       this.selectedHtml = '';

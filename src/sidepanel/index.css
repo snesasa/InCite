@@ -206,6 +206,26 @@ body,
   color: #0f172a;
 }
 
+.insightvault-rich-content h1,
+.insightvault-rich-content h2,
+.insightvault-rich-content h3,
+.insightvault-rich-content h4,
+.insightvault-rich-content h5,
+.insightvault-rich-content h6 {
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 12px;
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+
+.insightvault-rich-content h1 { font-size: 1.4em; }
+.insightvault-rich-content h2 { font-size: 1.25em; }
+.insightvault-rich-content h3 { font-size: 1.15em; }
+.insightvault-rich-content h4 { font-size: 1.05em; }
+.insightvault-rich-content h5 { font-size: 1em; }
+.insightvault-rich-content h6 { font-size: 0.9em; }
+
 /* Premium styling for lists inside rich highlights/modals */
 .insightvault-rich-content ul,
 .insightvault-rich-content ol {
