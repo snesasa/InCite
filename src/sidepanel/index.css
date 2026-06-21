@@ -307,15 +307,12 @@ body,
   font-family: inherit !important;
 }
 
-/* ── highlight.js, PrismJS, and Monaco token colours ─────────── */
+/* ── highlight.js, PrismJS, and Monaco token colours (Light Theme) ─────────── */
 .insightvault-rich-content .hljs-comment,
 .insightvault-rich-content .hljs-quote,
 .insightvault-rich-content .token.comment,
-.insightvault-rich-content .token.blockquote,
-.insightvault-rich-content .mtk10,
-.insightvault-rich-content .mtk12,
-.insightvault-rich-content .mtk2 {
-  color: #64748b !important;
+.insightvault-rich-content .token.blockquote {
+  color: #6e7781 !important;
   font-style: italic !important;
 }
 
@@ -324,10 +321,8 @@ body,
 .insightvault-rich-content .hljs-addition,
 .insightvault-rich-content .token.keyword,
 .insightvault-rich-content .token.selector,
-.insightvault-rich-content .token.atrule,
-.insightvault-rich-content .mtk8,
-.insightvault-rich-content .mtk6 {
-  color: #c084fc !important; /* violet-400 */
+.insightvault-rich-content .token.atrule {
+  color: #cf222e !important; /* GitHub red */
   font-weight: 600 !important;
 }
 
@@ -341,9 +336,8 @@ body,
 .insightvault-rich-content .token.variable,
 .insightvault-rich-content .token.constant,
 .insightvault-rich-content .token.property,
-.insightvault-rich-content .token.symbol,
-.insightvault-rich-content .mtk7 {
-  color: #38bdf8 !important; /* sky-400 */
+.insightvault-rich-content .token.symbol {
+  color: #0550ae !important; /* GitHub blue */
 }
 
 .insightvault-rich-content .hljs-string,
@@ -352,10 +346,8 @@ body,
 .insightvault-rich-content .token.string,
 .insightvault-rich-content .token.regex,
 .insightvault-rich-content .token.char,
-.insightvault-rich-content .token.attr-value,
-.insightvault-rich-content .mtk4,
-.insightvault-rich-content .mtk5 {
-  color: #34d399 !important; /* emerald-400 */
+.insightvault-rich-content .token.attr-value {
+  color: #0a3069 !important; /* GitHub dark blue string */
 }
 
 .insightvault-rich-content .hljs-title,
@@ -363,44 +355,43 @@ body,
 .insightvault-rich-content .hljs-title.function_,
 .insightvault-rich-content .token.function,
 .insightvault-rich-content .token.class-name,
-.insightvault-rich-content .token.classname,
-.insightvault-rich-content .mtk1 {
-  color: #60a5fa !important; /* blue-400 */
+.insightvault-rich-content .token.classname {
+  color: #8250df !important; /* GitHub purple */
 }
 
 .insightvault-rich-content .hljs-built_in,
 .insightvault-rich-content .hljs-builtin-name,
 .insightvault-rich-content .token.builtin,
 .insightvault-rich-content .token.important {
-  color: #2dd4bf !important; /* teal-400 */
+  color: #0550ae !important;
 }
 
 .insightvault-rich-content .hljs-params,
 .insightvault-rich-content .hljs-attr,
 .insightvault-rich-content .token.parameter,
 .insightvault-rich-content .token.attr-name {
-  color: #fb923c !important; /* orange-400 */
+  color: #953800 !important; /* GitHub orange */
 }
 
 .insightvault-rich-content .token.punctuation,
 .insightvault-rich-content .token.operator {
-  color: #94a3b8 !important; /* slate-400 */
+  color: #24292f !important;
 }
 
 .insightvault-rich-content .hljs-type,
 .insightvault-rich-content .hljs-class .hljs-title {
-  color: #a78bfa !important; /* violet-400 */
+  color: #8250df !important;
 }
 
 .insightvault-rich-content .hljs-symbol,
 .insightvault-rich-content .hljs-bullet,
 .insightvault-rich-content .hljs-link {
-  color: #f472b6 !important; /* pink-400 */
+  color: #cf222e !important;
 }
 
 .insightvault-rich-content .hljs-deletion,
 .insightvault-rich-content .hljs-meta {
-  color: #f87171 !important; /* red-400 */
+  color: #8250df !important;
 }
 
 .insightvault-rich-content .hljs-emphasis {
@@ -412,16 +403,16 @@ body,
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   CodeBlock Component — Premium dark editor-style code display
+   CodeBlock Component — Clean light editor-style code display
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .iv-code-block {
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #21262d;
-  background-color: #0d1117;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
-  margin: 2px 0;
+  border: 1px solid #d0d7de;
+  background-color: #f6f8fa;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  margin: 6px 0;
   flex-shrink: 0;
 }
 
@@ -431,8 +422,8 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background-color: #161b22;
-  border-bottom: 1px solid #21262d;
+  background-color: #f0f3f6;
+  border-bottom: 1px solid #d0d7de;
   min-height: 34px;
   gap: 8px;
 }
@@ -444,9 +435,9 @@ body,
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #7dd3fc; /* sky-300 */
-  background-color: rgba(125, 211, 252, 0.1);
-  border: 1px solid rgba(125, 211, 252, 0.2);
+  color: #57606a;
+  background-color: rgba(87, 96, 106, 0.08);
+  border: 1px solid rgba(87, 96, 106, 0.15);
   border-radius: 5px;
   padding: 2px 7px;
   white-space: nowrap;
@@ -461,9 +452,9 @@ body,
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   font-size: 10px;
   font-weight: 600;
-  color: #8b949e;
+  color: #57606a;
   background: transparent;
-  border: 1px solid #30363d;
+  border: 1px solid #d0d7de;
   border-radius: 5px;
   padding: 3px 8px;
   cursor: pointer;
@@ -474,9 +465,9 @@ body,
 }
 
 .iv-code-copy-btn:hover {
-  color: #e6edf3;
-  border-color: #484f58;
-  background-color: #21262d;
+  color: #24292f;
+  border-color: #8c959f;
+  background-color: #eaeef2;
 }
 
 .iv-code-copy-btn:active {
@@ -484,23 +475,23 @@ body,
 }
 
 .iv-code-copy-btn--copied {
-  color: #3fb950 !important; /* green-400 */
-  border-color: rgba(63, 185, 80, 0.4) !important;
-  background-color: rgba(63, 185, 80, 0.08) !important;
+  color: #1a7f37 !important;
+  border-color: rgba(26, 127, 55, 0.4) !important;
+  background-color: rgba(26, 127, 55, 0.08) !important;
 }
 
 /* Code body — scrollable container */
 .iv-code-body {
   overflow-x: auto;
   padding: 0;
-  background-color: #0d1117;
+  background-color: #f6f8fa;
   /* Thin scrollbar for a clean look */
   scrollbar-width: thin;
-  scrollbar-color: #30363d transparent;
+  scrollbar-color: #d0d7de transparent;
 }
 
 .iv-code-body::-webkit-scrollbar {
-  height: 5px;
+  height: 6px;
 }
 
 .iv-code-body::-webkit-scrollbar-track {
@@ -508,7 +499,7 @@ body,
 }
 
 .iv-code-body::-webkit-scrollbar-thumb {
-  background-color: #30363d;
+  background-color: #d0d7de;
   border-radius: 3px;
 }
 
@@ -526,13 +517,13 @@ body,
   overflow: visible !important;
   /* Override any Tailwind resets */
   min-width: 0;
-  color: #e6edf3 !important;
+  color: #24292f !important;
 }
 
 .iv-code-pre code {
   font-family: inherit !important;
   font-size: inherit !important;
-  color: #e6edf3 !important;
+  color: #24292f !important;
   background: transparent !important;
   padding: 0 !important;
   border-radius: 0 !important;
@@ -551,25 +542,28 @@ body,
 
 /* Default styling for code blocks inside mixed rich text */
 .insightvault-rich-content pre {
-  background-color: #0d1117;
-  color: #c9d1d9;
-  padding: 12px 16px;
-  border-radius: 6px;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, 'Courier New', monospace;
-  font-size: 13px;
-  overflow-x: auto;
-  margin: 12px 0;
+  background-color: #f6f8fa !important;
+  color: #24292f !important;
+  border: 1px solid #d0d7de !important;
+  padding: 12px 16px !important;
+  border-radius: 6px !important;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, 'Courier New', monospace !important;
+  font-size: 13px !important;
+  overflow-x: auto !important;
+  margin: 12px 0 !important;
 }
 
 .insightvault-rich-content code {
   font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, 'Courier New', monospace;
+  color: #24292f;
 }
 
 /* Inline code styling */
 .insightvault-rich-content :not(pre) > code {
-  background-color: rgba(0, 0, 0, 0.06);
-  color: #ef4444;
-  padding: 2px 5px;
-  border-radius: 4px;
-  font-size: 0.9em;
+  background-color: rgba(175, 184, 193, 0.2) !important;
+  color: #cf222e !important;
+  padding: 2px 5px !important;
+  border-radius: 4px !important;
+  font-size: 0.9em !important;
+  white-space: nowrap !important;
 }
