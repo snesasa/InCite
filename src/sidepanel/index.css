@@ -287,16 +287,26 @@ body,
   font-family: inherit !important;
 }
 
-/* ── highlight.js token colours (matching ChatGPT's hljs theme) ─────────── */
+/* ── highlight.js, PrismJS, and Monaco token colours ─────────── */
 .insightvault-rich-content .hljs-comment,
-.insightvault-rich-content .hljs-quote {
+.insightvault-rich-content .hljs-quote,
+.insightvault-rich-content .token.comment,
+.insightvault-rich-content .token.blockquote,
+.insightvault-rich-content .mtk10,
+.insightvault-rich-content .mtk12,
+.insightvault-rich-content .mtk2 {
   color: #64748b !important;
   font-style: italic !important;
 }
 
 .insightvault-rich-content .hljs-keyword,
 .insightvault-rich-content .hljs-selector-tag,
-.insightvault-rich-content .hljs-addition {
+.insightvault-rich-content .hljs-addition,
+.insightvault-rich-content .token.keyword,
+.insightvault-rich-content .token.selector,
+.insightvault-rich-content .token.atrule,
+.insightvault-rich-content .mtk8,
+.insightvault-rich-content .mtk6 {
   color: #c084fc !important; /* violet-400 */
   font-weight: 600 !important;
 }
@@ -305,31 +315,56 @@ body,
 .insightvault-rich-content .hljs-literal,
 .insightvault-rich-content .hljs-variable,
 .insightvault-rich-content .hljs-template-variable,
-.insightvault-rich-content .hljs-tag .hljs-attr {
+.insightvault-rich-content .hljs-tag .hljs-attr,
+.insightvault-rich-content .token.number,
+.insightvault-rich-content .token.boolean,
+.insightvault-rich-content .token.variable,
+.insightvault-rich-content .token.constant,
+.insightvault-rich-content .token.property,
+.insightvault-rich-content .token.symbol,
+.insightvault-rich-content .mtk7 {
   color: #38bdf8 !important; /* sky-400 */
 }
 
 .insightvault-rich-content .hljs-string,
 .insightvault-rich-content .hljs-regexp,
 .insightvault-rich-content .hljs-template-tag,
-.insightvault-rich-content .hljs-addition {
+.insightvault-rich-content .token.string,
+.insightvault-rich-content .token.regex,
+.insightvault-rich-content .token.char,
+.insightvault-rich-content .token.attr-value,
+.insightvault-rich-content .mtk4,
+.insightvault-rich-content .mtk5 {
   color: #34d399 !important; /* emerald-400 */
 }
 
 .insightvault-rich-content .hljs-title,
 .insightvault-rich-content .hljs-title.class_,
-.insightvault-rich-content .hljs-title.function_ {
+.insightvault-rich-content .hljs-title.function_,
+.insightvault-rich-content .token.function,
+.insightvault-rich-content .token.class-name,
+.insightvault-rich-content .token.classname,
+.insightvault-rich-content .mtk1 {
   color: #60a5fa !important; /* blue-400 */
 }
 
 .insightvault-rich-content .hljs-built_in,
-.insightvault-rich-content .hljs-builtin-name {
+.insightvault-rich-content .hljs-builtin-name,
+.insightvault-rich-content .token.builtin,
+.insightvault-rich-content .token.important {
   color: #2dd4bf !important; /* teal-400 */
 }
 
 .insightvault-rich-content .hljs-params,
-.insightvault-rich-content .hljs-attr {
+.insightvault-rich-content .hljs-attr,
+.insightvault-rich-content .token.parameter,
+.insightvault-rich-content .token.attr-name {
   color: #fb923c !important; /* orange-400 */
+}
+
+.insightvault-rich-content .token.punctuation,
+.insightvault-rich-content .token.operator {
+  color: #94a3b8 !important; /* slate-400 */
 }
 
 .insightvault-rich-content .hljs-type,
