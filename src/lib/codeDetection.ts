@@ -106,7 +106,7 @@ const CPP_KEYWORDS = /\b(#include|std::|cout|cin|endl|nullptr|int main\(|void |t
 const C_KEYWORDS = /\b(#include|int main\(|printf\(|scanf\(|malloc\(|free\(|struct |typedef |void \*)\b/;
 const GO_KEYWORDS = /\b(func |package |import |fmt\.|var |:=|go |chan |defer |goroutine)\b/;
 const RUST_KEYWORDS = /\b(fn |let mut |use |impl |pub |struct |enum |match |Some\(|None|unwrap\(\)|println!\()\b/;
-const PHP_KEYWORDS = /(<\?php|\$[a-zA-Z_]|echo |namespace |use |class |function |->|\$this->)/;
+const PHP_KEYWORDS = /\b(<\?php|\$[a-zA-Z_]|echo |namespace |use |class |function |->|\$this->)\b/;
 const SQL_KEYWORDS = /\b(SELECT |FROM |WHERE |JOIN |INSERT INTO|UPDATE |DELETE FROM|CREATE TABLE|DROP TABLE|ALTER TABLE|GROUP BY|ORDER BY|HAVING |INNER JOIN|LEFT JOIN|RIGHT JOIN)\b/i;
 const HTML_PATTERN = /^[\s]*<(!DOCTYPE|html|head|body|div|span|p|a |ul|li|h[1-6]|table|form|input|script|link|meta|nav|header|footer|section|article)/i;
 const CSS_PATTERN = /([.#][a-zA-Z][\w-]*\s*\{|@media |@keyframes |:[a-z-]+\s*\{|--[a-zA-Z][\w-]*\s*:)/;
