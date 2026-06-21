@@ -530,6 +530,18 @@ body,
   white-space: pre !important;
 }
 
+/* Force ChatGPT's utility text colors to be dark so they don't disappear on the light background */
+.iv-code-block [class*="text-white"],
+.iv-code-block [class*="text-gray-100"],
+.iv-code-block [class*="text-gray-200"],
+.iv-code-block [class*="text-gray-300"],
+.iv-code-block [class*="text-gray-400"],
+.iv-code-block [class*="text-token-text-primary"],
+.iv-code-block [class*="text-token-text-secondary"],
+.iv-code-block [class*="text-token-text-tertiary"] {
+  color: #24292f !important;
+}
+
 /* Override insightvault-rich-content's pre/code defaults inside CodeBlock
    so hljs colours still apply but the container styles don't conflict */
 .iv-code-pre.insightvault-rich-content pre,
