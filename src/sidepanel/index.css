@@ -506,6 +506,7 @@ body,
   overflow: visible !important;
   /* Override any Tailwind resets */
   min-width: 0;
+  color: #e6edf3 !important;
 }
 
 .iv-code-pre code {

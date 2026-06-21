@@ -13,6 +13,8 @@ export default function CodeBlock({ highlightText, highlightHtml, language = '',
   const [copied, setCopied] = useState(false);
   console.log('[InsightVault Debug] CodeBlock highlightHtml:', highlightHtml);
 
+  const cleanHtml = highlightHtml;
+
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(highlightText);
@@ -71,12 +73,12 @@ export default function CodeBlock({ highlightText, highlightHtml, language = '',
 
       {/* Code content */}
       <div className="iv-code-body" style={{ fontSize }}>
-        {highlightHtml ? (
+        {cleanHtml ? (
           // Render with hljs syntax colours already embedded by ChatGPT
           // Use a div wrapper to avoid browser HTML parser ejecting block-level tags like pre/div
           <div
             className="iv-code-pre insightvault-rich-content"
-            dangerouslySetInnerHTML={{ __html: highlightHtml }}
+            dangerouslySetInnerHTML={{ __html: cleanHtml }}
           />
         ) : (
           // Plain-text fallback — still monospace, just no colours
