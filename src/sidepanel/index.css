@@ -530,20 +530,36 @@ body,
   white-space: pre !important;
 }
 
-/* Force EVERYTHING inside the code block to be dark and non-italic by default. 
-   Syntax highlighting classes (.hljs-*) have higher specificity (0,2,0) so they will still work. */
+/* Force EVERYTHING inside the code block to be dark and non-italic by default. */
 .iv-code-pre,
 .iv-code-pre * {
   color: #24292f !important;
   font-style: normal !important;
 }
 
-/* Force ChatGPT's utility text colors to be dark (extra safety for Tailwind classes) */
-.iv-code-block [class*="text-"],
-.iv-code-block [class*="opacity-"],
-.iv-code-block [style] {
+/* Aggressively force any generic <span> or text container inside ChatGPT's code blocks to be dark, 
+   ignoring ChatGPT's Tailwind classes or Monaco editor tokens. 
+   We explicitly exclude our own syntax highlighting classes so they still apply! */
+.iv-code-block span:not([class*="hljs"]):not([class*="token"]),
+.iv-code-block div:not([class*="hljs"]):not([class*="token"]),
+.insightvault-rich-content pre span:not([class*="hljs"]):not([class*="token"]),
+.insightvault-rich-content pre div:not([class*="hljs"]):not([class*="token"]) {
   color: #24292f !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
   opacity: 1 !important;
+}
+
+/* Also ensure no random black borders appear from ChatGPT's original wrappers */
+.iv-code-pre *,
+.insightvault-rich-content pre * {
+  border-color: transparent !important;
+}
+
+/* Hard override for ChatGPT's Monaco editor tokens (mtk1, mtk2, etc) */
+.iv-code-block [class*="mtk"],
+.insightvault-rich-content pre [class*="mtk"] {
+  color: #24292f !important;
 }
 
 /* Override insightvault-rich-content's pre/code defaults inside CodeBlock
