@@ -79,14 +79,16 @@ function extractLanguageFromHtml(html: string): string | null {
   return null;
 }
 
-/** Returns true if the html string looks like it came from a code block */
+/** Returns true if the html string clearly contains a full code block.
+ * We deliberately ignore inline `<code>` tags because they are heavily used for normal text formatting.
+ */
 function htmlContainsCodeBlock(html: string): boolean {
   if (!html) return false;
-  // ChatGPT uses <pre> or hljs- token classes
+  // ChatGPT uses <pre> or explicit hljs-/language- classes for actual code blocks.
   return (
     /<pre[\s>]/i.test(html) ||
     /class=["'][^"']*hljs/i.test(html) ||
-    /<code[\s>]/i.test(html)
+    /class=["'][^"']*language-/i.test(html)
   );
 }
 
@@ -97,22 +99,23 @@ interface HeuristicResult {
   language: string;
 }
 
-const PYTHON_KEYWORDS = /\b(def |import |from .+ import|if __name__|print\(|class |return |elif |lambda |None|True|False|self\.|async def |await )\b/;
-const JS_TS_KEYWORDS = /\b(const |let |var |function |=>\s*\{|import |export |require\(|console\.|document\.|window\.|Promise\.|async |await |typeof |undefined|null)\b/;
-const TYPESCRIPT_EXTRAS = /\b(interface |type |enum |: string|: number|: boolean|: void|: any)\b|[A-Z][a-zA-Z]*>/;
+// STRICT keywords to prevent false positives on normal English text.
+const PYTHON_KEYWORDS = /\b(def [a-zA-Z_]|import [a-zA-Z_]|from [a-zA-Z_.]+ import|if __name__|print\(|elif |lambda |async def |await [a-zA-Z_])\b/;
+const JS_TS_KEYWORDS = /\b(const [a-zA-Z_]|let [a-zA-Z_]|var [a-zA-Z_]|function [a-zA-Z_]|=>\s*\{|require\(|console\.|document\.|window\.|Promise\.)\b/;
+const TYPESCRIPT_EXTRAS = /\b(interface [A-Z]|type [A-Z]|enum [A-Z]|: string|: number|: boolean|: void|: any)\b/;
 const JAVA_KEYWORDS = /\b(public class |private |protected |static void|System\.out\.|new [A-Z]|@Override|import java\.)\b/;
-const CSHARP_KEYWORDS = /\b(using System|namespace |public class |private |protected |static void |Console\.Write|new [A-Z]|\[SerializeField\])\b/;
-const CPP_KEYWORDS = /\b(#include|std::|cout|cin|endl|nullptr|int main\(|void |template<|namespace )\b/;
-const C_KEYWORDS = /\b(#include|int main\(|printf\(|scanf\(|malloc\(|free\(|struct |typedef |void \*)\b/;
-const GO_KEYWORDS = /\b(func |package |import |fmt\.|var |:=|go |chan |defer |goroutine)\b/;
-const RUST_KEYWORDS = /\b(fn |let mut |use |impl |pub |struct |enum |match |Some\(|None|unwrap\(\)|println!\()\b/;
-const PHP_KEYWORDS = /\b(<\?php|\$[a-zA-Z_]|echo |namespace |use |class |function |->|\$this->)\b/;
-const SQL_KEYWORDS = /\b(SELECT |FROM |WHERE |JOIN |INSERT INTO|UPDATE |DELETE FROM|CREATE TABLE|DROP TABLE|ALTER TABLE|GROUP BY|ORDER BY|HAVING |INNER JOIN|LEFT JOIN|RIGHT JOIN)\b/i;
+const CSHARP_KEYWORDS = /\b(using System|namespace [a-zA-Z_]|public class |private |protected |static void |Console\.Write|new [A-Z]|\[SerializeField\])\b/;
+const CPP_KEYWORDS = /\b(#include <|std::|cout|cin|endl|nullptr|int main\(|template<|namespace [a-zA-Z_])\b/;
+const C_KEYWORDS = /\b(#include <|int main\(|printf\(|scanf\(|malloc\(|free\(|struct [a-zA-Z_]|typedef struct|void \*)\b/;
+const GO_KEYWORDS = /\b(func [a-zA-Z_]|package [a-zA-Z_]|import \(|fmt\.|:=|go |chan |defer |goroutine)\b/;
+const RUST_KEYWORDS = /\b(fn [a-zA-Z_]|let mut |use [a-zA-Z_]|impl |pub struct |pub enum |match [a-zA-Z_]|Some\(|unwrap\(\)|println!\()\b/;
+const PHP_KEYWORDS = /\b(<\?php|\$[a-zA-Z_]|echo |namespace [a-zA-Z_]|use [a-zA-Z_]|class [a-zA-Z_]|function [a-zA-Z_]|->|\$this->)\b/;
+const SQL_KEYWORDS = /\b(SELECT .+ FROM|INSERT INTO .+ VALUES|UPDATE .+ SET|DELETE FROM|CREATE TABLE|DROP TABLE|ALTER TABLE|GROUP BY|ORDER BY|INNER JOIN|LEFT JOIN|RIGHT JOIN)\b/;
 const HTML_PATTERN = /^[\s]*<(!DOCTYPE|html|head|body|div|span|p|a |ul|li|h[1-6]|table|form|input|script|link|meta|nav|header|footer|section|article)/i;
 const CSS_PATTERN = /([.#][a-zA-Z][\w-]*\s*\{|@media |@keyframes |:[a-z-]+\s*\{|--[a-zA-Z][\w-]*\s*:)/;
 const JSON_PATTERN = /^[\s]*(\{[\s\S]*\}|\[[\s\S]*\])[\s]*$/;
 const BASH_SHEBANG = /^#![/\\]/;
-const BASH_COMMANDS = /^(\$ |sudo |apt-get |brew |npm |yarn |pip |git |curl |wget |echo |cd |ls |mkdir |chmod |chown )/m;
+const BASH_COMMANDS = /^(\$ |sudo |apt-get |brew |npm run |yarn install |pip install |git commit |curl -|wget )/m;
 
 function detectByHeuristics(text: string): HeuristicResult {
   const t = text.trim();
@@ -137,7 +140,7 @@ function detectByHeuristics(text: string): HeuristicResult {
     if (cssScore >= 1) return { isCode: true, language: 'css' };
   }
 
-  // SQL
+  // SQL (Case sensitive to avoid matching plain english)
   if (SQL_KEYWORDS.test(t)) {
     return { isCode: true, language: 'sql' };
   }
@@ -201,11 +204,13 @@ function detectByHeuristics(text: string): HeuristicResult {
   const lines = t.split('\n');
   if (lines.length >= 3) {
     const indentedLines = lines.filter(l => /^(  |\t)/.test(l)).length;
-    const bracketLines = lines.filter(l => /[{}();]/.test(l)).length;
+    // Count lines that contain actual programming brackets, ignoring simple parenthesis
+    const bracketLines = lines.filter(l => /[{};]/.test(l)).length;
     const indentRatio = indentedLines / lines.length;
     const bracketRatio = bracketLines / lines.length;
 
-    if (indentRatio > 0.3 && bracketRatio > 0.3) {
+    // Strict ratio to avoid matching text diagrams or normal nested lists
+    if (indentRatio > 0.4 && bracketRatio > 0.2) {
       return { isCode: true, language: '' };
     }
   }
@@ -223,39 +228,38 @@ export interface CodeDetectionResult {
 /**
  * Determine whether a saved insight is a code snippet and identify its language.
  *
- * Detection cascade:
- * 1. HTML analysis — find `language-XXX` in hljs class names (most reliable)
- * 2. HTML structure — `<pre>` / hljs token presence → unknown language
- * 3. Heuristic text patterns — keyword & structure matching
+ * Code detection now requires STRONG EVIDENCE. Simple text diagrams, Q&A notes, 
+ * and generic formatted text will be treated as plain knowledge cards.
  */
 export function detectCodeInsight(
   highlightText: string,
   highlightHtml?: string,
 ): CodeDetectionResult {
   if (highlightHtml) {
-    const hasCodeBlock = htmlContainsCodeBlock(highlightHtml);
-    const hasTextBlocks = /<p[\s>]|<h[1-6][\s>]|<ul[\s>]|<ol[\s>]/i.test(highlightHtml);
-
-    // If it has BOTH text blocks and a code block, treat it as mixed rich text, NOT pure code.
-    // This prevents the entire mixed selection from being forced into a dark CodeBlock container.
-    if (hasCodeBlock && hasTextBlocks) {
-      return { isCode: false, language: '' };
-    }
-
-    // 1. ChatGPT annotated HTML with language class
     const lang = extractLanguageFromHtml(highlightHtml);
-    if (lang !== null) {
+    
+    // 1. Explicit language from ChatGPT.
+    // We explicitly ignore 'plaintext' and 'text' as they are often used for ASCII diagrams or raw logs.
+    if (lang && lang !== 'plaintext' && lang !== 'text') {
       return { isCode: true, language: lang };
     }
 
-    // 2. HTML has code block structure but no language annotation
+    // 2. HTML structure looks like a code block (e.g., `<pre>`)
+    const hasCodeBlock = htmlContainsCodeBlock(highlightHtml);
     if (hasCodeBlock) {
-      // Try heuristics on the raw text to recover the language
+      // Even if wrapped in a code-like container, verify with heuristics to ensure 
+      // it's not just a plaintext diagram or normal text block mistakenly captured.
       const heuristic = detectByHeuristics(highlightText);
-      return { isCode: true, language: heuristic.language };
+      if (heuristic.isCode) {
+        return { isCode: true, language: heuristic.language };
+      }
+      
+      // If heuristics strongly suggest it's NOT code (no brackets, no keywords), 
+      // treat it as standard rich text for better readability.
+      return { isCode: false, language: '' };
     }
   }
 
-  // 3. Text-only heuristics (no HTML or no code block in HTML)
+  // 3. No HTML wrappers detected; rely purely on strict text heuristics.
   return detectByHeuristics(highlightText);
 }
