@@ -599,3 +599,14 @@ body,
   font-size: 0.9em !important;
   white-space: nowrap !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Math and Screen-Reader Hiding
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* ChatGPT renders math twice: once visually (.katex-html) and once for screen 
+   readers (.katex-mathml). We must hide the screen reader version to prevent 
+   the equations from appearing twice. */
+.insightvault-rich-content .katex-mathml,
+.insightvault-rich-content .sr-only {
+  display: none !important;
+}
