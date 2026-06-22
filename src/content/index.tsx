@@ -324,25 +324,19 @@ function extractSubRange(parentRange: Range, charStart: number, charLen: number)
   const endNode = parentRange.endContainer;
 
   // Walk text nodes within the parent range
-  function collectTextNodes(node: Node, state: { started: boolean; finished: boolean }) {
-    if (state.finished) return;
-    if (node === startNode) {
-      state.started = true;
-    }
-    if (state.started && node.nodeType === Node.TEXT_NODE) {
-      textNodes.push(node as Text);
-    }
-    if (node === endNode) {
-      state.finished = true;
-      return;
-    }
-    for (let i = 0; i < node.childNodes.length; i++) {
-      collectTextNodes(node.childNodes[i], state);
+  function collectTextNodes(node: Node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (parentRange.intersectsNode(node)) {
+        textNodes.push(node as Text);
+      }
+    } else {
+      for (let i = 0; i < node.childNodes.length; i++) {
+        collectTextNodes(node.childNodes[i]);
+      }
     }
   }
 
-  const state = { started: false, finished: false };
-  collectTextNodes(parentRange.commonAncestorContainer, state);
+  collectTextNodes(parentRange.commonAncestorContainer);
 
   // Calculate character offsets for each text node in this range
   const nodeSegments: { node: Text; start: number; end: number }[] = [];
@@ -753,16 +747,9 @@ function highlightRange(range: Range, selectionId: string, isTemporaryGlow = fal
   collectTextNodes(commonAncestor);
 
   const selectedTextNodes: Text[] = [];
-  let foundStart = false;
   for (const node of textNodes) {
-    if (node === startContainer) {
-      foundStart = true;
-    }
-    if (foundStart) {
+    if (range.intersectsNode(node)) {
       selectedTextNodes.push(node);
-    }
-    if (node === endContainer) {
-      break;
     }
   }
 
