@@ -1772,9 +1772,10 @@ export default function App() {
                   {/* Background glow that intensifies on hover */}
                   <div className="absolute inset-0 bg-teal-300 blur-2xl opacity-20 rounded-full transition-opacity duration-500 group-hover:opacity-40" />
                   
-                  {/* Sleek Sparkles/Magic SVG */}
+                  {/* Premium Gemstone/Prism SVG */}
                   <svg className="w-20 h-20 text-teal-400 relative drop-shadow-sm transition-colors duration-500 group-hover:text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v4m0 10v4m8-12l-4 2M4 7l4 2m8 6l4 2M4 17l4-2" />
                   </svg>
                 </div>
 
