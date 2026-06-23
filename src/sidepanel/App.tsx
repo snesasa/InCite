@@ -77,7 +77,20 @@ export default function App() {
   const [isHeaderDropdownOpen, setIsHeaderDropdownOpen] = useState(false);
   const [isHeaderExportDropdownOpen, setIsHeaderExportDropdownOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => window.innerWidth < 600);
+
+  // Responsive sidebar: automatically collapse/expand based on window width
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 600) {
+        setIsSidebarCollapsed(true);
+      } else {
+        setIsSidebarCollapsed(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -494,6 +507,7 @@ export default function App() {
             style.innerHTML = `
               .katex-frac-line {
                 border-bottom-width: 1px !important;
+                transform: translateY(0.25em) !important;
               }
             `;
             doc.head.appendChild(style);
