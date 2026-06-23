@@ -453,15 +453,9 @@ export default function App() {
     try {
       document.body.style.cursor = 'wait';
 
-      const container = document.createElement('div');
-      container.style.position = 'absolute';
-      container.style.left = '-9999px';
-      container.style.top = '0';
-      container.style.width = '794px'; // 210mm in pixels at 96dpi
-      container.style.backgroundColor = '#ffffff';
-      container.style.padding = '40px'; 
-      container.style.color = '#0f172a';
-      container.style.fontFamily = 'Inter, ui-sans-serif, system-ui, -apple-system, sans-serif';
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
 
       const formattedDate = new Date().toLocaleDateString(undefined, {
         year: 'numeric',
@@ -469,8 +463,69 @@ export default function App() {
         day: 'numeric'
       });
 
-      let html = `
-        <div style="margin-bottom: 40px; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px;">
+      // Helper to render a chunk of HTML to canvas and add to PDF
+      async function renderAndAddToPdf(htmlChunk: string, isFirst: boolean, currentY: number): Promise<number> {
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        container.style.width = '794px'; 
+        container.style.backgroundColor = '#ffffff';
+        container.style.padding = isFirst ? '40px 40px 0 40px' : '20px 40px'; 
+        container.style.color = '#0f172a';
+        container.style.fontFamily = 'Inter, ui-sans-serif, system-ui, -apple-system, sans-serif';
+        container.innerHTML = htmlChunk;
+        
+        document.body.appendChild(container);
+        await new Promise(resolve => setTimeout(resolve, 50)); // let styles apply
+
+        const canvas = await html2canvas(container, {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          windowWidth: 794
+        });
+        
+        document.body.removeChild(container);
+
+        const imgData = canvas.toDataURL('image/jpeg', 1.0);
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const ratio = pdfWidth / imgWidth;
+        const totalImgHeightInMm = imgHeight * ratio;
+
+        // Does it fit on the current page?
+        if (currentY + totalImgHeightInMm > pdfHeight && currentY > 0) {
+          pdf.addPage();
+          currentY = 0;
+        }
+
+        // If it's incredibly tall (taller than one page), we must slice it
+        if (totalImgHeightInMm > pdfHeight) {
+          let heightLeft = totalImgHeightInMm;
+          let position = currentY;
+
+          pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalImgHeightInMm);
+          heightLeft -= (pdfHeight - currentY);
+
+          while (heightLeft > 0) {
+            position = heightLeft - totalImgHeightInMm;
+            pdf.addPage();
+            pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalImgHeightInMm);
+            heightLeft -= pdfHeight;
+          }
+          return (heightLeft + pdfHeight); // Return Y position on last page
+        } else {
+          pdf.addImage(imgData, 'JPEG', 0, currentY, pdfWidth, totalImgHeightInMm);
+          return currentY + totalImgHeightInMm;
+        }
+      }
+
+      let currentY = 0;
+
+      // 1. Header
+      const headerHtml = `
+        <div style="border-bottom: 2px solid #e2e8f0; padding-bottom: 20px;">
           <h1 style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.05em;">${viewName}</h1>
           <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500;">
             <span>INSIGHTVAULT STUDY NOTES</span>
@@ -478,16 +533,21 @@ export default function App() {
           </div>
         </div>
       `;
+      currentY = await renderAndAddToPdf(headerHtml, true, currentY);
 
-      insightsToExport.forEach((insight, index) => {
+      // 2. Individual Insights
+      for (let index = 0; index < insightsToExport.length; index++) {
+        const insight = insightsToExport[index];
         const dateStr = new Date(insight.createdAt).toLocaleDateString();
-        html += `
-          <div style="margin-bottom: 40px; break-inside: avoid; page-break-inside: avoid;">
+        const sourceName = insight.conversationTitle || 'Insight Vault';
+
+        let html = `
+          <div style="break-inside: avoid; page-break-inside: avoid;">
             <h2 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">
               ${index + 1}. ${insight.title}
             </h2>
             <div style="font-size: 11px; color: #94a3b8; margin-bottom: 12px;">
-              Source: ${insight.conversationTitle || 'Insight Vault'} &bull; Saved: ${dateStr}
+              Source: ${sourceName} &bull; Saved: ${dateStr}
             </div>
         `;
 
@@ -501,10 +561,11 @@ export default function App() {
         }
 
         if (insight.isCode) {
+          const langLabel = insight.codeLanguage || 'Code Snippet';
           html += `
-            <div style="background-color: #0d1117; border-radius: 8px; overflow: hidden; margin-bottom: 16px;">
+            <div style="background-color: #0d1117; border-radius: 8px; overflow: hidden;">
               <div style="background-color: #161b22; padding: 8px 16px; font-size: 12px; font-weight: 600; color: #7dd3fc;">
-                Code Snippet
+                ${langLabel}
               </div>
               <pre style="margin: 0; padding: 16px; color: #e2e8f0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word;"><code>${insight.highlightText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
             </div>
@@ -519,45 +580,9 @@ export default function App() {
             </div>
           `;
         }
-
+        
         html += `</div>`;
-      });
-
-      container.innerHTML = html;
-      document.body.appendChild(container);
-
-      // Give it a tiny delay to ensure fonts and styles apply
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      const canvas = await html2canvas(container, {
-        scale: 2, // High resolution
-        useCORS: true,
-        logging: false,
-        windowWidth: 794
-      });
-
-      const imgData = canvas.toDataURL('image/jpeg', 1.0);
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      
-      const imgWidth = canvas.width;
-      const imgHeight = canvas.height;
-      const ratio = pdfWidth / imgWidth;
-      const totalImgHeightInMm = imgHeight * ratio;
-
-      let heightLeft = totalImgHeightInMm;
-      let position = 0;
-
-      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalImgHeightInMm);
-      heightLeft -= pdfHeight;
-
-      while (heightLeft > 0) {
-        position = heightLeft - totalImgHeightInMm;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalImgHeightInMm);
-        heightLeft -= pdfHeight;
+        currentY = await renderAndAddToPdf(html, false, currentY);
       }
 
       const cleanFilename = viewName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -570,7 +595,6 @@ export default function App() {
       a.click();
       URL.revokeObjectURL(url);
 
-      document.body.removeChild(container);
     } catch (error) {
       console.error('Failed to generate PDF:', error);
       alert('Failed to generate PDF. Please try again.');
