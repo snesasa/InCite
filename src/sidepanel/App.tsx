@@ -472,6 +472,11 @@ export default function App() {
       return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
     }
 
+    // jsPDF standard fonts don't support emojis; strip them to prevent garbage output
+    function stripEmojis(str: string): string {
+      return str ? str.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{1F900}-\u{1F9FF}]/gu, '') : '';
+    }
+
     interface TextRun {
       text: string;
       isBold: boolean;
@@ -501,7 +506,7 @@ export default function App() {
 
       function traverse(n: Node, isBold = false, isItalic = false, parentColor?: [number, number, number]) {
         if (n.nodeType === Node.TEXT_NODE) {
-          const text = n.textContent || '';
+          const text = stripEmojis(n.textContent || '');
           if (text) {
             runs.push({ text, isBold, isItalic, color: parentColor });
           }
@@ -780,51 +785,61 @@ export default function App() {
         });
       }
 
-      childNodes.forEach(node => {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const el = node as HTMLElement;
-          const tagName = el.tagName.toLowerCase();
-
-          if (tagName === 'table') {
-            const tableEl = el as HTMLTableElement;
-            const rows = Array.from(tableEl.querySelectorAll('tr'));
-            let tableHeight = 0;
-            rows.forEach((row, rIdx) => {
-              const cells = Array.from(row.querySelectorAll('td, th'));
-              let maxCellHeight = 0;
-              const isHeader = row.querySelector('th') !== null || rIdx === 0;
-              cells.forEach(cell => {
-                const text = cell.textContent || '';
-                doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
-                doc.setFontSize(cellFontSize);
-                const colWidth = innerWidth / (cells.length || 1);
-                const lines = doc.splitTextToSize(text, colWidth - 4);
-                const h = lines.length * 4.5;
-                if (h > maxCellHeight) maxCellHeight = h;
-              });
-              tableHeight += maxCellHeight + 4;
-            });
-            blocks.push({ type: 'table', el: tableEl, height: tableHeight });
-          } else if (tagName === 'ul' || tagName === 'ol') {
-            parseList(el, 0, tagName as 'ul' | 'ol');
-          } else if (tagName === 'pre' || tagName === 'code' || el.querySelector('pre, code') !== null) {
-            const runs = getRuns(node);
-            if (runs.length === 0) return;
-            const height = measureRunsHeight(runs, innerWidth, 5, true);
-            blocks.push({ type: 'text', el: node, height, runs, isCode: true });
-          } else {
-            const runs = getRuns(node);
-            if (runs.length === 0) return;
+      function processNodeForBlocks(node: Node) {
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          const runs = getRuns(node);
+          if (runs.length > 0) {
             const height = measureRunsHeight(runs, innerWidth, 5, false);
             blocks.push({ type: 'text', el: node, height, runs });
           }
-        } else {
-          const runs = getRuns(node);
-          if (runs.length === 0) return;
-          const height = measureRunsHeight(runs, innerWidth, 5, false);
-          blocks.push({ type: 'text', el: node, height, runs });
+          return;
         }
-      });
+
+        const el = node as HTMLElement;
+        const tagName = el.tagName.toLowerCase();
+
+        if (tagName === 'table') {
+          const tableEl = el as HTMLTableElement;
+          const rows = Array.from(tableEl.querySelectorAll('tr'));
+          let tableHeight = 0;
+          rows.forEach((row, rIdx) => {
+            const cells = Array.from(row.querySelectorAll('td, th'));
+            let maxCellHeight = 0;
+            const isHeader = row.querySelector('th') !== null || rIdx === 0;
+            cells.forEach(cell => {
+              const text = stripEmojis(cell.textContent || '');
+              doc.setFont('Helvetica', isHeader ? 'bold' : 'normal');
+              doc.setFontSize(cellFontSize);
+              const colWidth = innerWidth / (cells.length || 1);
+              const lines = doc.splitTextToSize(text, colWidth - 4);
+              const h = lines.length * 4.5;
+              if (h > maxCellHeight) maxCellHeight = h;
+            });
+            tableHeight += maxCellHeight + 4;
+          });
+          blocks.push({ type: 'table', el: tableEl, height: tableHeight });
+        } else if (tagName === 'ul' || tagName === 'ol') {
+          parseList(el, 0, tagName as 'ul' | 'ol');
+        } else if (tagName === 'pre' || tagName === 'code' || el.classList.contains('hljs') || el.querySelector('pre, code') !== null) {
+          const runs = getRuns(node);
+          if (runs.length > 0) {
+            const height = measureRunsHeight(runs, innerWidth, 5, true);
+            blocks.push({ type: 'text', el: node, height, runs, isCode: true });
+          }
+        } else if (tagName === 'div' || tagName === 'section' || tagName === 'article') {
+          // It's a generic container, recurse to find hidden tables or lists
+          Array.from(el.childNodes).forEach(processNodeForBlocks);
+        } else {
+          // Standard text block like p, h1, span, etc
+          const runs = getRuns(node);
+          if (runs.length > 0) {
+            const height = measureRunsHeight(runs, innerWidth, 5, false);
+            blocks.push({ type: 'text', el: node, height, runs });
+          }
+        }
+      }
+
+      childNodes.forEach(processNodeForBlocks);
 
       // 3. Group blocks into page segments
       interface PageSegment {
