@@ -1766,24 +1766,24 @@ export default function App() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center mt-12 px-8 text-center">
-                {/* Floating SVG Wrapper */}
-                <div className="animate-float mb-6 relative">
-                  {/* Optional background glow to make the SVG pop */}
-                  <div className="absolute inset-0 bg-teal-300 blur-2xl opacity-20 rounded-full" />
+              <div className="flex flex-col items-center justify-center mt-12 px-8 text-center group cursor-default">
+                {/* Floating SVG Wrapper - Scales up and glows brighter on hover */}
+                <div className="animate-float mb-6 relative transition-transform duration-500 ease-out group-hover:scale-110">
+                  {/* Background glow that intensifies on hover */}
+                  <div className="absolute inset-0 bg-teal-300 blur-2xl opacity-20 rounded-full transition-opacity duration-500 group-hover:opacity-40" />
                   
-                  {/* Sleek, minimal Box/Vault SVG */}
-                  <svg className="w-20 h-20 text-teal-500/40 relative" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                  {/* Sleek Sparkles/Magic SVG */}
+                  <svg className="w-20 h-20 text-teal-400 relative drop-shadow-sm transition-colors duration-500 group-hover:text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                   </svg>
                 </div>
 
-                <h3 className="text-xl font-bold text-slate-800 mb-3 font-['Outfit']">
+                <h3 className="text-xl font-bold text-slate-800 mb-3 font-sans tracking-tight transition-colors duration-500 group-hover:text-teal-900">
                   It’s quiet in here... too quiet.
                 </h3>
                 
                 <p className="text-[13px] text-slate-500 leading-relaxed max-w-[260px]">
-                  Stop scrolling to find old answers. Highlight the answer that makes you say <span className="italic text-slate-600 font-medium">"Wow"</span> and save it right here.
+                  Stop scrolling to find old answers. Highlight the answer that makes you say <span className="italic font-bold text-transparent bg-clip-text bg-gradient-to-r from-teal-500 to-blue-500 transition-all duration-300 inline-block group-hover:scale-110 group-hover:-rotate-3">"Wow"</span> and save it right here.
                 </p>
               </div>
             )
