@@ -86,7 +86,7 @@ export default function InsightCard({
   }, [isExportDropdownOpen]);
 
   return (
-    <div className="animated-glow-card rounded-xl p-4 flex flex-col gap-3.5 bg-white shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+    <div className="rounded-xl p-4 flex flex-col gap-3.5 bg-white shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-slate-300 border border-slate-200 transition-all duration-300">
       {/* Top Meta info */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] tracking-wider uppercase font-semibold text-teal-600 bg-teal-50 px-2.5 py-1 rounded-md">
