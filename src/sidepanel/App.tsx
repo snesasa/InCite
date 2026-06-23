@@ -509,6 +509,20 @@ export default function App() {
           const el = n as HTMLElement;
           const tagName = el.tagName.toLowerCase();
 
+          // Safely extract raw LaTeX from KaTeX elements to avoid garbled text and jsPDF crashes
+          if (el.classList.contains('katex')) {
+            const annotation = el.querySelector('annotation[encoding="application/x-tex"]');
+            if (annotation && annotation.textContent) {
+              runs.push({ text: ` [Math: ${annotation.textContent}] `, isBold: false, isItalic: true, color: parentColor });
+            }
+            return; // Skip traversing the complex HTML/MathML children
+          }
+
+          // Skip hidden elements and SVGs
+          if (el.classList.contains('sr-only') || tagName === 'svg') {
+            return;
+          }
+
           let bold = isBold || tagName === 'strong' || tagName === 'b';
           let italic = isItalic || tagName === 'em' || tagName === 'i';
 
