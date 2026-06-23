@@ -934,7 +934,7 @@ export default function App() {
     <div className="flex h-screen bg-slate-50 text-slate-800 font-sans relative overflow-hidden">
       {/* Sidebar Navigation */}
       <div
-        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 ${isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-64'
+        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 absolute sm:relative z-40 inset-y-0 left-0 ${isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-full sm:w-64'
           }`}
         style={{ overflow: 'hidden' }}
       >
@@ -1029,6 +1029,7 @@ export default function App() {
                       setGlobalQuery('');
                       setLocalQuery('');
                       setIsEditingCollectionName(false);
+                      if (window.innerWidth < 600) setIsSidebarCollapsed(true);
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1064,6 +1065,7 @@ export default function App() {
                 setActiveView({ type: 'pinned' });
                 setGlobalQuery('');
                 setLocalQuery('');
+                if (window.innerWidth < 600) setIsSidebarCollapsed(true);
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'pinned' && globalQuery.trim() === ''
                 ? 'bg-amber-50 text-amber-700 font-semibold'
@@ -1086,6 +1088,7 @@ export default function App() {
                 setActiveView({ type: 'recent' });
                 setGlobalQuery('');
                 setLocalQuery('');
+                if (window.innerWidth < 600) setIsSidebarCollapsed(true);
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'recent' && globalQuery.trim() === ''
                 ? 'bg-slate-100 text-slate-900 font-semibold'
