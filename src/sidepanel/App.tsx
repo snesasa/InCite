@@ -482,7 +482,7 @@ export default function App() {
     // Extract inline text runs with style and syntax color information from DOM node
     function getRuns(node: Node): TextRun[] {
       const runs: TextRun[] = [];
-      
+
       function getClassColor(classes: string): [number, number, number] | undefined {
         if (!classes) return undefined;
         const list = classes.split(/\s+/);
@@ -508,10 +508,10 @@ export default function App() {
         } else if (n.nodeType === Node.ELEMENT_NODE) {
           const el = n as HTMLElement;
           const tagName = el.tagName.toLowerCase();
-          
+
           let bold = isBold || tagName === 'strong' || tagName === 'b';
           let italic = isItalic || tagName === 'em' || tagName === 'i';
-          
+
           if (el.classList.contains('hljs-comment')) {
             italic = true;
           }
@@ -577,11 +577,11 @@ export default function App() {
           height += lineHeight;
           continue;
         }
-        
+
         const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
         doc.setFont('Helvetica', style);
         const wordWidth = doc.getTextWidth(wr.text);
-        
+
         if (!isCode && wr.isSpace && currentX === 0) {
           continue;
         }
@@ -756,7 +756,7 @@ export default function App() {
 
           const directNestedLists = Array.from(el.childNodes).filter(
             n => n.nodeType === Node.ELEMENT_NODE &&
-                 ((n as HTMLElement).tagName.toLowerCase() === 'ul' || (n as HTMLElement).tagName.toLowerCase() === 'ol')
+              ((n as HTMLElement).tagName.toLowerCase() === 'ul' || (n as HTMLElement).tagName.toLowerCase() === 'ol')
           ) as HTMLElement[];
 
           directNestedLists.forEach(nestedList => {
@@ -770,7 +770,7 @@ export default function App() {
         if (node.nodeType === Node.ELEMENT_NODE) {
           const el = node as HTMLElement;
           const tagName = el.tagName.toLowerCase();
-          
+
           if (tagName === 'table') {
             const tableEl = el as HTMLTableElement;
             const rows = Array.from(tableEl.querySelectorAll('tr'));
@@ -883,7 +883,7 @@ export default function App() {
             const prefix = block.prefix || '';
             const indentSize = block.indentSize || 0;
             const isCode = block.isCode || false;
-            
+
             interface WordRun {
               text: string;
               isBold: boolean;
@@ -941,7 +941,7 @@ export default function App() {
 
               const style = wr.isBold && wr.isItalic ? 'bolditalic' : wr.isBold ? 'bold' : wr.isItalic ? 'italic' : 'normal';
               doc.setFont('Helvetica', style);
-              
+
               if (wr.color) {
                 doc.setTextColor(wr.color[0], wr.color[1], wr.color[2]);
               } else {
@@ -1502,8 +1502,8 @@ export default function App() {
                   }}
                   placeholder="New collection name..."
                   className={`flex-1 text-xs border rounded px-2.5 py-1 focus:outline-none focus:ring-1 transition-all ${inputError
-                      ? 'border-red-500 focus:ring-red-500 bg-red-50/50 animate-shake'
-                      : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'
+                    ? 'border-red-500 focus:ring-red-500 bg-red-50/50 animate-shake'
+                    : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'
                     }`}
                 />
                 <button
@@ -1540,8 +1540,8 @@ export default function App() {
                       });
                     }}
                     className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${isActive
-                        ? 'bg-teal-50 text-teal-700 font-semibold'
-                        : 'text-slate-600 hover:bg-slate-50'
+                      ? 'bg-teal-50 text-teal-700 font-semibold'
+                      : 'text-slate-600 hover:bg-slate-50'
                       }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
@@ -1566,8 +1566,8 @@ export default function App() {
                 setLocalQuery('');
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'pinned' && globalQuery.trim() === ''
-                  ? 'bg-amber-50 text-amber-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
+                ? 'bg-amber-50 text-amber-700 font-semibold'
+                : 'text-slate-600 hover:bg-slate-50'
                 }`}
             >
               <div className="flex items-center gap-2.5 truncate">
@@ -1575,8 +1575,8 @@ export default function App() {
                 <span>Pinned Insights</span>
               </div>
               <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${activeView.type === 'pinned' && globalQuery.trim() === ''
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-slate-100 text-slate-500'
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-500'
                 }`}>
                 {pinnedCount}
               </span>
@@ -1588,8 +1588,8 @@ export default function App() {
                 setLocalQuery('');
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'recent' && globalQuery.trim() === ''
-                  ? 'bg-slate-100 text-slate-900 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
+                ? 'bg-slate-100 text-slate-900 font-semibold'
+                : 'text-slate-600 hover:bg-slate-50'
                 }`}
             >
               <div className="flex items-center gap-2.5 truncate">
@@ -1597,8 +1597,8 @@ export default function App() {
                 <span>Recent Insights</span>
               </div>
               <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${activeView.type === 'recent' && globalQuery.trim() === ''
-                  ? 'bg-slate-200 text-slate-800'
-                  : 'bg-slate-100 text-slate-500'
+                ? 'bg-slate-200 text-slate-800'
+                : 'bg-slate-100 text-slate-500'
                 }`}>
                 {insights.length}
               </span>
@@ -1754,20 +1754,39 @@ export default function App() {
         {/* Main List */}
         <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
           {displayedInsights.length === 0 ? (
-            <div className="text-center py-20 flex flex-col items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                <SearchIcon />
+            (globalQuery.trim() !== '' || localQuery.trim() !== '') ? (
+              <div className="text-center py-20 flex flex-col items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                  <SearchIcon />
+                </div>
+                <p className="text-sm font-medium text-slate-500">
+                  {globalQuery.trim() !== ''
+                    ? 'No matching insights found in vault.'
+                    : 'No matching insights inside this collection.'}
+                </p>
               </div>
-              <p className="text-sm font-medium text-slate-500">
-                {globalQuery.trim() !== ''
-                  ? 'No matching insights found in vault.'
-                  : localQuery.trim() !== ''
-                    ? 'No matching insights inside this collection.'
-                    : insights.length === 0
-                      ? 'No insights saved yet. Highlight text in ChatGPT to get started.'
-                      : 'This collection is currently empty.'}
-              </p>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center mt-12 px-8 text-center">
+                {/* Floating SVG Wrapper */}
+                <div className="animate-float mb-6 relative">
+                  {/* Optional background glow to make the SVG pop */}
+                  <div className="absolute inset-0 bg-teal-300 blur-2xl opacity-20 rounded-full" />
+                  
+                  {/* Sleek, minimal Box/Vault SVG */}
+                  <svg className="w-20 h-20 text-teal-500/40 relative" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                  </svg>
+                </div>
+
+                <h3 className="text-xl font-bold text-slate-800 mb-3 font-['Outfit']">
+                  It’s quiet in here... too quiet.
+                </h3>
+                
+                <p className="text-[13px] text-slate-500 leading-relaxed max-w-[260px]">
+                  Stop scrolling to find old answers. Highlight the answer that makes you say <span className="italic text-slate-600 font-medium">"Wow"</span> and save it right here.
+                </p>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 gap-4.5">
               {displayedInsights.map((insight) => (
@@ -1877,7 +1896,7 @@ export default function App() {
                     language={viewingContextInsight.codeLanguage}
                   />
                 ) : viewingContextInsight.highlightHtml ? (
-                  <div 
+                  <div
                     className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 insightvault-rich-content"
                     dangerouslySetInnerHTML={{ __html: viewingContextInsight.highlightHtml }}
                   />
@@ -2008,7 +2027,7 @@ export default function App() {
                               language={insight.codeLanguage}
                             />
                           ) : insight.highlightHtml ? (
-                            <div 
+                            <div
                               className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold insightvault-rich-content"
                               dangerouslySetInnerHTML={{ __html: insight.highlightHtml }}
                             />
