@@ -77,16 +77,20 @@ export default function App() {
   const [isHeaderDropdownOpen, setIsHeaderDropdownOpen] = useState(false);
   const [isHeaderExportDropdownOpen, setIsHeaderExportDropdownOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => window.innerWidth < 600);
+  const [isSmallScreen, setIsSmallScreen] = useState(() => window.innerWidth < 450);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => window.innerWidth < 450);
 
   // Responsive sidebar: automatically collapse/expand based on window width
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth < 600) {
-        setIsSidebarCollapsed(true);
-      } else {
-        setIsSidebarCollapsed(false);
+      const small = window.innerWidth < 450;
+      setIsSmallScreen(small);
+      
+      // Only auto-collapse/expand when crossing the boundary
+      if (small && window.innerWidth >= 450) {
+        // This is a bit tricky, let's just always set it
       }
+      setIsSidebarCollapsed(small);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -934,8 +938,7 @@ export default function App() {
     <div className="flex h-screen bg-slate-50 text-slate-800 font-sans relative overflow-hidden">
       {/* Sidebar Navigation */}
       <div
-        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 absolute sm:relative z-40 inset-y-0 left-0 ${isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-full sm:w-64'
-          }`}
+        className={`bg-white border-r border-slate-200 flex flex-col justify-between h-full transition-all duration-300 ease-in-out flex-shrink-0 ${isSmallScreen ? 'absolute z-40 inset-y-0 left-0' : 'relative'} ${isSidebarCollapsed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : (isSmallScreen ? 'w-full' : 'w-64')} `}
         style={{ overflow: 'hidden' }}
       >
         {/* Top Navigation */}
@@ -1029,7 +1032,7 @@ export default function App() {
                       setGlobalQuery('');
                       setLocalQuery('');
                       setIsEditingCollectionName(false);
-                      if (window.innerWidth < 600) setIsSidebarCollapsed(true);
+                      if (window.innerWidth < 450) setIsSidebarCollapsed(true);
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1065,7 +1068,7 @@ export default function App() {
                 setActiveView({ type: 'pinned' });
                 setGlobalQuery('');
                 setLocalQuery('');
-                if (window.innerWidth < 600) setIsSidebarCollapsed(true);
+                if (window.innerWidth < 450) setIsSidebarCollapsed(true);
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'pinned' && globalQuery.trim() === ''
                 ? 'bg-amber-50 text-amber-700 font-semibold'
@@ -1088,7 +1091,7 @@ export default function App() {
                 setActiveView({ type: 'recent' });
                 setGlobalQuery('');
                 setLocalQuery('');
-                if (window.innerWidth < 600) setIsSidebarCollapsed(true);
+                if (window.innerWidth < 450) setIsSidebarCollapsed(true);
               }}
               className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${activeView.type === 'recent' && globalQuery.trim() === ''
                 ? 'bg-slate-100 text-slate-900 font-semibold'
