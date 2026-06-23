@@ -483,7 +483,21 @@ export default function App() {
           scale: 2,
           useCORS: true,
           logging: false,
-          windowWidth: 794
+          windowWidth: 794,
+          onclone: async (doc) => {
+            // Force html2canvas to wait for the KaTeX fonts to load in its hidden clone window
+            await doc.fonts.ready;
+            
+            // Apply a small CSS patch to fix html2canvas's notorious fractional-pixel rounding bug 
+            // that causes the fraction line (0.04em) to render at the wrong vertical position.
+            const style = doc.createElement('style');
+            style.innerHTML = `
+              .katex-frac-line {
+                border-bottom-width: 1px !important;
+              }
+            `;
+            doc.head.appendChild(style);
+          }
         });
         
         document.body.removeChild(container);
@@ -525,6 +539,7 @@ export default function App() {
 
       // 1. Header
       const headerHtml = `
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
         <div style="border-bottom: 2px solid #e2e8f0; padding-bottom: 20px;">
           <h1 style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.05em;">${viewName}</h1>
           <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500;">
