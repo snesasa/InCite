@@ -509,9 +509,13 @@ export default function App() {
             // that causes the fraction line (0.04em) to render at the wrong vertical position.
             const style = doc.createElement('style');
             style.innerHTML = `
-              .katex-frac-line {
+              .katex .frac-line {
                 border-bottom-width: 1px !important;
                 transform: translateY(0.25em) !important;
+              }
+              .katex .sqrt-line, .katex .overline-line {
+                border-bottom-width: 1px !important;
+                border-top-width: 1px !important;
               }
             `;
             doc.head.appendChild(style);

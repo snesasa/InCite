@@ -909,6 +909,7 @@ class SelectionMenu {
   private updateTimeout: ReturnType<typeof setTimeout> | null = null;
   private lastGlowedSpans: HTMLSpanElement[] = [];
   private isGlowing = false;
+  private isProcessingPendingScroll = false;
   private bookmarkedInsights: Insight[] = [];
   private localHighlights: LocalHighlight[] = [];
   private currentRange: Range | null = null;
@@ -1242,8 +1243,12 @@ class SelectionMenu {
   }
 
   private async checkAndProcessPendingScroll() {
-    if (this.isGlowing) return;
-    if (!isContextValid()) return;
+    if (this.isGlowing || this.isProcessingPendingScroll) return;
+    this.isProcessingPendingScroll = true;
+    if (!isContextValid()) {
+      this.isProcessingPendingScroll = false;
+      return;
+    }
 
     try {
       const currentConvoId = getConversationId();
@@ -1324,9 +1329,11 @@ class SelectionMenu {
         if (this.mutationObserver) {
           this.mutationObserver.disconnect();
         }
-        return;
+      } else {
+        console.error('[InsightVault] Error checking pending scroll:', e);
       }
-      console.error('[InsightVault] Error checking pending scroll:', e);
+    } finally {
+      this.isProcessingPendingScroll = false;
     }
   }
 
@@ -1953,14 +1960,15 @@ class SelectionMenu {
   }
 
   private async scrollToAndGlowSelection(message: any) {
+    if (this.isGlowing) return;
+    this.isGlowing = true;
+
     const { insightId, messageId, highlightText, selectionId, domPath, startOffset, endOffset } = message;
 
     // Clear pending scroll static key
     if (isContextValid()) {
       chrome.storage.local.remove(['insightvault_pending_scroll']).catch(() => { });
     }
-
-    this.isGlowing = true;
 
     // Safety net: always reset isGlowing after 12 seconds regardless of what happens
     const glowSafetyTimeout = setTimeout(() => {
