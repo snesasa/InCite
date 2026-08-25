@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Insight, Collection } from '../types/insight';
 
-class InsightVaultDB extends Dexie {
+class InCiteDB extends Dexie {
   insights!: Table<Insight, string>;
   collections!: Table<Collection, string>;
 
@@ -21,13 +21,13 @@ class InsightVaultDB extends Dexie {
   }
 }
 
-export const db = new InsightVaultDB();
+export const db = new InCiteDB();
 
 async function migrateFromV1() {
   const oldDbExists = await Dexie.exists('InsightVaultDB');
   if (oldDbExists) {
     try {
-      console.log('[InsightVault] Migrating data from old database...');
+      console.log('[InCite] Migrating data from old database...');
       const oldDb = new Dexie('InsightVaultDB');
       oldDb.version(1).stores({
         insights: '++id, collection, conversationId, createdAt, *tags',
@@ -64,9 +64,9 @@ async function migrateFromV1() {
       
       await oldDb.close();
       await Dexie.delete('InsightVaultDB');
-      console.log('[InsightVault] Migration from old database completed successfully.');
+      console.log('[InCite] Migration from old database completed successfully.');
     } catch (err) {
-      console.error('[InsightVault] Migration failed:', err);
+      console.error('[InCite] Migration failed:', err);
     }
   }
 }
@@ -76,7 +76,7 @@ migrateFromV1().catch(() => {});
 function notifyChange() {
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({ 'insightvault_db_write_time': Date.now() });
+      chrome.storage.local.set({ 'incite_db_write_time': Date.now() });
     }
   } catch (e) {
     // ignore
@@ -417,10 +417,10 @@ export async function healDatabase(): Promise<void> {
 
       if (needsUpdate) {
         await db.insights.update(insight.id, updates);
-        console.log(`[InsightVault] Healed database record for insight ${insight.id}`);
+        console.log(`[InCite] Healed database record for insight ${insight.id}`);
       }
     }
   } catch (err) {
-    console.error('[InsightVault] Database healing failed:', err);
+    console.error('[InCite] Database healing failed:', err);
   }
 }

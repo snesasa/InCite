@@ -1,4 +1,4 @@
-.insightvault-menu {
+.incite-menu {
   position: absolute !important;
   z-index: 2147483647 !important;
   display: flex !important;
@@ -19,19 +19,19 @@
   visibility: visible !important;
 }
 
-.insightvault-menu-show {
+.incite-menu-show {
   opacity: 1 !important;
   pointer-events: auto !important;
   transform: translateY(0) scale(1) !important;
 }
 
-.insightvault-menu-hide {
+.incite-menu-hide {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translateY(4px) scale(0.95) !important;
 }
 
-.insightvault-menu-btn {
+.incite-menu-btn {
   display: flex !important;
   align-items: center !important;
   gap: 5px !important;
@@ -49,47 +49,47 @@
   opacity: 1 !important;
 }
 
-.insightvault-menu-btn:hover:not(:disabled) {
+.incite-menu-btn:hover:not(:disabled) {
   background: #f3f4f6 !important;
   border-color: #d1d5db !important;
   transform: translateY(-0.5px) !important;
 }
 
-.insightvault-menu-btn:active:not(:disabled) {
+.incite-menu-btn:active:not(:disabled) {
   transform: translateY(0) !important;
 }
 
-.insightvault-menu-btn:disabled {
+.incite-menu-btn:disabled {
   opacity: 0.6 !important;
   cursor: not-allowed !important;
 }
 
-.insightvault-menu-primary {
+.incite-menu-primary {
   background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%) !important;
   border-color: #0f766e !important;
   color: #ffffff !important;
 }
 
-.insightvault-menu-primary:hover:not(:disabled) {
+.incite-menu-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
   box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3) !important;
 }
 
-.insightvault-icon {
+.incite-icon {
   font-size: 14px;
   line-height: 1;
 }
 
-.insightvault-menu-feedback {
+.incite-menu-feedback {
   display: flex;
   align-items: center;
   padding: 7px 12px;
   color: #0d9488;
   font-weight: 500;
-  animation: insightvault-feedback-pop 0.3s cubic-bezier(0.19, 1, 0.22, 1);
+  animation: incite-feedback-pop 0.3s cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-@keyframes insightvault-feedback-pop {
+@keyframes incite-feedback-pop {
   0% {
     opacity: 0;
     transform: scale(0.95);
@@ -101,7 +101,7 @@
 }
 
 /* Persistent Highlight Span */
-.insightvault-highlight {
+.incite-highlight {
   background-color: rgba(20, 184, 166, 0.15) !important; /* Soft teal highlight */
   border-bottom: 2px solid rgba(20, 184, 166, 0.35) !important;
   border-radius: 2px !important;
@@ -110,7 +110,7 @@
 }
 
 /* Temporary Glow Span */
-.insightvault-temp-glow {
+.incite-temp-glow {
   background-color: transparent;
   border-radius: 2px;
   transition: background-color 0.3s ease, box-shadow 0.3s ease;
@@ -118,11 +118,11 @@
 }
 
 /* Glow Animation Class */
-.insightvault-glow-active {
-  animation: insightvault-glow-pulse-sentence 2.4s ease-out forwards !important;
+.incite-glow-active {
+  animation: incite-glow-pulse-sentence 2.4s ease-out forwards !important;
 }
 
-@keyframes insightvault-glow-pulse-sentence {
+@keyframes incite-glow-pulse-sentence {
   0% {
     background-color: rgba(13, 148, 136, 0.45) !important;
     box-shadow: 0 0 12px rgba(13, 148, 136, 0.7) !important;
@@ -137,11 +137,11 @@
   }
 }
 
-.insightvault-highlight.insightvault-glow-active {
-  animation: insightvault-glow-pulse-highlight 2.4s ease-out forwards !important;
+.incite-highlight.incite-glow-active {
+  animation: incite-glow-pulse-highlight 2.4s ease-out forwards !important;
 }
 
-@keyframes insightvault-glow-pulse-highlight {
+@keyframes incite-glow-pulse-highlight {
   0% {
     background-color: rgba(13, 148, 136, 0.45) !important;
     box-shadow: 0 0 12px rgba(13, 148, 136, 0.7) !important;
@@ -157,7 +157,7 @@
 }
 
 /* Toast System */
-.insightvault-toast-container {
+.incite-toast-container {
   position: fixed;
   bottom: 24px;
   right: 24px;
@@ -168,7 +168,7 @@
   pointer-events: none;
 }
 
-.insightvault-toast {
+.incite-toast {
   background: rgba(15, 23, 42, 0.9) !important;
   backdrop-filter: blur(8px) !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
@@ -188,18 +188,18 @@
   pointer-events: auto;
 }
 
-.insightvault-toast-show {
+.incite-toast-show {
   transform: translateY(0) !important;
   opacity: 1 !important;
 }
 
-.insightvault-toast-hide {
+.incite-toast-hide {
   transform: translateY(-20px) !important;
   opacity: 0 !important;
 }
 
 /* Save Insight Modal Styling */
-.insightvault-modal-overlay {
+.incite-modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -215,7 +215,7 @@
   color: #1e293b;
 }
 
-.insightvault-modal {
+.incite-modal {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -226,10 +226,10 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  animation: insightvault-modal-pop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: incite-modal-pop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes insightvault-modal-pop {
+@keyframes incite-modal-pop {
   0% {
     opacity: 0;
     transform: scale(0.95) translateY(10px);
@@ -240,36 +240,36 @@
   }
 }
 
-.insightvault-modal-header {
+.incite-modal-header {
   border-bottom: 1px solid #f1f5f9;
   padding-bottom: 12px;
   margin-bottom: 2px;
 }
 
-.insightvault-modal-header h3 {
+.incite-modal-header h3 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
   color: #0f172a;
 }
 
-.insightvault-field {
+.incite-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.insightvault-field label {
+.incite-field label {
   font-size: 13px;
   font-weight: 600;
   color: #475569;
 }
 
-.insightvault-required {
+.incite-required {
   color: #ef4444;
 }
 
-.insightvault-text-input {
+.incite-text-input {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 10px 14px;
@@ -279,17 +279,17 @@
   transition: border-color 0.15s ease;
 }
 
-.insightvault-text-input:focus {
+.incite-text-input:focus {
   outline: none;
   border-color: #0d9488;
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
 }
 
-.insightvault-input-error {
+.incite-input-error {
   border-color: #ef4444 !important;
 }
 
-.insightvault-collections-list {
+.incite-collections-list {
   max-height: 140px;
   overflow-y: auto;
   border: 1px solid #cbd5e1;
@@ -301,7 +301,7 @@
   background-color: #f8fafc;
 }
 
-.insightvault-collection-option {
+.incite-collection-option {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -313,27 +313,27 @@
   transition: background-color 0.1s ease;
 }
 
-.insightvault-collection-option:hover {
+.incite-collection-option:hover {
   background-color: #f1f5f9;
 }
 
-.insightvault-collection-option input[type="radio"] {
+.incite-collection-option input[type="radio"] {
   accent-color: #0d9488;
   cursor: pointer;
   margin: 0;
 }
 
-.insightvault-radio-label {
+.incite-radio-label {
   font-weight: 500;
 }
 
-.insightvault-create-collection-inline {
+.incite-create-collection-inline {
   display: flex;
   gap: 8px;
   margin-top: 4px;
 }
 
-.insightvault-text-input-sm {
+.incite-text-input-sm {
   flex: 1;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -341,12 +341,12 @@
   font-size: 12.5px;
 }
 
-.insightvault-text-input-sm:focus {
+.incite-text-input-sm:focus {
   outline: none;
   border-color: #0d9488;
 }
 
-.insightvault-btn-sm {
+.incite-btn-sm {
   background-color: #0d9488;
   color: #ffffff;
   border: none;
@@ -358,18 +358,18 @@
   transition: background-color 0.15s ease;
 }
 
-.insightvault-btn-sm:hover {
+.incite-btn-sm:hover {
   background-color: #0f766e;
 }
 
-.insightvault-checkbox-group {
+.incite-checkbox-group {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding-left: 2px;
 }
 
-.insightvault-checkbox-option {
+.incite-checkbox-option {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -378,13 +378,13 @@
   color: #334155;
 }
 
-.insightvault-checkbox-option input[type="checkbox"] {
+.incite-checkbox-option input[type="checkbox"] {
   accent-color: #0d9488;
   cursor: pointer;
   margin: 0;
 }
 
-.insightvault-modal-footer {
+.incite-modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -393,7 +393,7 @@
   margin-top: 6px;
 }
 
-.insightvault-btn-secondary {
+.incite-btn-secondary {
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -405,11 +405,11 @@
   transition: background-color 0.15s ease;
 }
 
-.insightvault-btn-secondary:hover {
+.incite-btn-secondary:hover {
   background: #f8fafc;
 }
 
-.insightvault-btn-primary {
+.incite-btn-primary {
   background: #0d9488;
   border: none;
   border-radius: 8px;
@@ -421,11 +421,11 @@
   transition: background-color 0.15s ease;
 }
 
-.insightvault-btn-primary:hover {
+.incite-btn-primary:hover {
   background: #0f766e;
 }
 
-.insightvault-textarea-input {
+.incite-textarea-input {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 10px 14px;
@@ -438,7 +438,7 @@
   line-height: 1.5;
 }
 
-.insightvault-textarea-input:focus {
+.incite-textarea-input:focus {
   outline: none;
   border-color: #0d9488;
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);

@@ -5,7 +5,7 @@
 ### Step 1: Reload the Extension
 
 1. Go to `chrome://extensions/`
-2. Find **InsightVault** in the list
+2. Find **InCite** in the list
 3. Click the **refresh icon** (or toggle off then on)
 4. Verify it says **"Unpacked extension"** and shows as enabled
 
@@ -16,9 +16,9 @@
 3. Go to the **Console** tab
 4. You should see messages like:
    ```
-   [InsightVault] Content script loaded
-   [InsightVault] Setting up selection listener
-   [InsightVault] Content script fully initialized
+   [InCite] Content script loaded
+   [InCite] Setting up selection listener
+   [InCite] Content script fully initialized
    ```
 
 **If you don't see these messages:**
@@ -32,8 +32,8 @@
 2. Watch the Console tab in DevTools
 3. You should see:
    ```
-   [InsightVault] Selection detected: (highlighted text)
-   [InsightVault] Menu shown at {top: X, left: Y}
+   [InCite] Selection detected: (highlighted text)
+   [InCite] Menu shown at {top: X, left: Y}
    ```
 
 **If no messages appear:**
@@ -47,7 +47,7 @@ If the menu appears and you click "Save both":
 
 1. Check the console for:
    ```
-   [InsightVault] Saving insight with mode: both
+   [InCite] Saving insight with mode: both
    ```
 
 2. You should see success:
@@ -57,17 +57,17 @@ If the menu appears and you click "Save both":
 
 **If you see an error:**
 ```
-[InsightVault] Failed to save insight: (error message)
+[InCite] Failed to save insight: (error message)
 ```
 
 Check:
-- Is IndexedDB accessible? Go to DevTools → **Storage** → **IndexedDB** → Should see "InsightVaultDB"
+- Is IndexedDB accessible? Go to DevTools → **Storage** → **IndexedDB** → Should see "InCiteDB"
 - Check for network/CORS errors in Console
 - Verify `db.ts` functions are available
 
 ### Step 5: Open the Sidebar
 
-1. Click the **InsightVault icon** (blue circle) in the top-right extension area
+1. Click the **InCite icon** (blue circle) in the top-right extension area
 2. The sidebar should open showing your insights
 3. If it's empty, you haven't saved any yet - try saving from step 4
 4. Click on any insight's **"✨ Glow context"** button to test jumping back
@@ -82,7 +82,7 @@ Check:
 
 **Fix:**
 - Open DevTools → **Storage** → **IndexedDB** 
-- Look for **"InsightVaultDB"** - if it's not there, IndexedDB may be disabled
+- Look for **"InCiteDB"** - if it's not there, IndexedDB may be disabled
 - Try incognito mode (IndexedDB should work there)
 - Check if your browser has extensions/policies blocking IndexedDB
 
@@ -102,7 +102,7 @@ Check:
 **Fix:**
 - Click the **Refresh** button (↻) if visible in sidebar
 - Close sidebar and reopen it
-- Check DevTools → **Storage** → **IndexedDB** → **InsightVaultDB** → **insights** table - should have records
+- Check DevTools → **Storage** → **IndexedDB** → **InCiteDB** → **insights** table - should have records
 
 ### ❌ "Cannot find message element"
 
@@ -120,7 +120,7 @@ Check:
 Open DevTools **Console** tab and try these:
 
 ```javascript
-// Check if InsightVault is running
+// Check if InCite is running
 window.location.pathname
 
 // Check if IndexedDB exists
@@ -140,7 +140,7 @@ await indexedDB.databases()
 
 2. **Clear extension data**
    - Go to chrome://extensions/
-   - Find InsightVault → click Details
+   - Find InCite → click Details
    - Click "Clear data"
    - This wipes IndexedDB, but helps if it's corrupted
 

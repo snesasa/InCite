@@ -11,7 +11,7 @@ interface CodeBlockProps {
 
 export default function CodeBlock({ highlightText, highlightHtml, language = '', compact = false }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
-  console.log('[InsightVault Debug] CodeBlock highlightHtml:', highlightHtml);
+  console.log('[InCite Debug] CodeBlock highlightHtml:', highlightHtml);
 
   const cleanHtml = highlightHtml;
 
@@ -77,7 +77,7 @@ export default function CodeBlock({ highlightText, highlightHtml, language = '',
           // Render with hljs syntax colours already embedded by ChatGPT
           // Use a div wrapper to avoid browser HTML parser ejecting block-level tags like pre/div
           <div
-            className="iv-code-pre insightvault-rich-content"
+            className="iv-code-pre incite-rich-content"
             dangerouslySetInnerHTML={{ __html: cleanHtml }}
           />
         ) : (

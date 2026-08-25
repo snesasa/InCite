@@ -1,12 +1,12 @@
-# 📘 InsightVault: Technical Architecture & System Guide
+# 📘 InCite: Technical Architecture & System Guide
 
-Welcome to the **InsightVault** project guide! This document explains the entire workspace, code organization, technological choices, and system workflows. Since you built this project using "vibecoding" (a fast, iterative AI-driven development style) and are a beginner, this guide is designed to be your primary reference for how everything connects and functions under the hood.
+Welcome to the **InCite** project guide! This document explains the entire workspace, code organization, technological choices, and system workflows. Since you built this project using "vibecoding" (a fast, iterative AI-driven development style) and are a beginner, this guide is designed to be your primary reference for how everything connects and functions under the hood.
 
 ---
 
 ## 🛠️ The Tech Stack
 
-InsightVault is designed as a **local-first, privacy-respecting, zero-cost** application. All data resides on your machine, and no servers or paid API keys are required.
+InCite is designed as a **local-first, privacy-respecting, zero-cost** application. All data resides on your machine, and no servers or paid API keys are required.
 
 1. **React 19 (Frontend UI)**: Used to build the side panel interface (`src/sidepanel/`).
 2. **TypeScript (Type Safety)**: Standardizes data models (like `Insight` and `Collection`) to prevent programming errors.
@@ -76,7 +76,7 @@ graph TD
 
 ## 🗄️ Database & Schema Design (`src/lib/db.ts`)
 
-InsightVault uses two tables in IndexedDB (version-managed by Dexie.js under the database name `'InsightVaultV2'`):
+InCite uses two tables in IndexedDB (version-managed by Dexie.js under the database name `'InCiteV2'`):
 
 ### 1. `collections` Table
 Used to organize insights into folders.
@@ -113,7 +113,7 @@ Here is exactly how the complex features are built.
 3. **Menu Render**: It places a small floating HTML overlay containing the options: "Highlight", "Bookmark", "Save Both".
 4. **Saving**: When you click "Save Both", the Content Script serializes the exact DOM path and offsets. It packages this into an `Insight` object and sends it:
    ```javascript
-   chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_SAVE_INSIGHT', insight: ... });
+   chrome.runtime.sendMessage({ type: 'INCITE_SAVE_INSIGHT', insight: ... });
    ```
 5. **DB Insertion**: The background service worker receives it, saves it to IndexedDB, and updates a write-time timestamp in `chrome.storage.local`.
 6. **Side Panel Sync**: The side panel detects the storage timestamp change and automatically re-fetches highlights, showing your new card instantly.
@@ -134,8 +134,8 @@ When you click the green "Take Me There" button on an insight card:
    * **DOM Path Matching**: It attempts to follow the `domPath` tree (e.g., "first child, then second child, etc.") and apply the saved `startOffset` and `endOffset`.
    * **Context Fallback Matching**: If ChatGPT's DOM has shifted (meaning the path fails), it falls back to a custom search algorithm. It scans the text nodes of the message using fuzzy string matching for:
      `[contextBefore/previousParagraph] + [highlightText] + [contextAfter/nextParagraph]`
-   * **Applying Styles**: It splits the Text Node at the match boundaries and wraps the matching text in a `<span class="insightvault-highlight">` tag to re-highlight it.
-   * **Glow & Scroll**: It executes `element.scrollIntoView({ behavior: 'smooth' })` and adds the CSS animation class `insightvault-glow` to the message block, producing the fading green glow.
+   * **Applying Styles**: It splits the Text Node at the match boundaries and wraps the matching text in a `<span class="incite-highlight">` tag to re-highlight it.
+   * **Glow & Scroll**: It executes `element.scrollIntoView({ behavior: 'smooth' })` and adds the CSS animation class `incite-glow` to the message block, producing the fading green glow.
 
 ---
 
@@ -147,7 +147,7 @@ When you highlight text in a brand new chat, ChatGPT has not assigned a URL ID y
   2. The Content Script continuously monitors the page. When it detects a valid UUID change, it calls the background script:
      ```javascript
      chrome.runtime.sendMessage({
-       type: 'INSIGHTVAULT_HEAL_UNSAVED_INSIGHTS',
+       type: 'INCITE_HEAL_UNSAVED_INSIGHTS',
        conversationId: newId,
        conversationTitle: document.title
      });
@@ -161,17 +161,17 @@ When you highlight text in a brand new chat, ChatGPT has not assigned a URL ID y
 
 Here is the role of each file in your project workspace:
 
-* [package.json](file:///d:/insightvault/package.json): Lists dependencies (`react`, `dexie`, `fuse.js`, `jspdf`, `vite`, `tailwindcss`).
-* [vite.config.ts](file:///d:/insightvault/vite.config.ts): Configures how Vite compiles React code and formats output chunks (`content.js`, `background.js`, `sidepanel.html`).
-* [public/manifest.json](file:///d:/insightvault/public/manifest.json): The master Chrome Extension configuration file defining permissions, scripts, icons, and matched URLs.
-* [src/types/insight.ts](file:///d:/insightvault/src/types/insight.ts): Defines structural models for `Insight`, `Collection`, and user modes.
-* [src/lib/db.ts](file:///d:/insightvault/src/lib/db.ts): Connects to Dexie, handles database updates, database healing, and backups (Import/Export).
-* [src/lib/search.ts](file:///d:/insightvault/src/lib/search.ts): Integrates Fuse.js fuzzy search with custom match weights (titles and highlights get double priority over context).
-* [src/lib/chatgpt-dom.ts](file:///d:/insightvault/src/lib/chatgpt-dom.ts): Contains scraper selectors to read the ChatGPT web interface and extract message blocks.
-* [src/content/index.tsx](file:///d:/insightvault/src/content/index.tsx): The script injected into ChatGPT pages that detects highlights, serializes DOM ranges, handles page scrolling, and overlays selection bubbles.
-* [src/content/content.css](file:///d:/insightvault/src/content/content.css): CSS rules for the floating menu bubbles and the glowing highlight visual effect on ChatGPT.
-* [src/sidepanel/App.tsx](file:///d:/insightvault/src/sidepanel/App.tsx): The main React 19 code for the Side Panel. Manages view changes, search state, folder creation, backups, and PDF rendering.
-* [src/sidepanel/InsightCard.tsx](file:///d:/insightvault/src/sidepanel/InsightCard.tsx): React component displaying individual highlight cards with options to edit notes, pin, delete, export, or trigger tab navigation.
+* [package.json](file:///d:/incite/package.json): Lists dependencies (`react`, `dexie`, `fuse.js`, `jspdf`, `vite`, `tailwindcss`).
+* [vite.config.ts](file:///d:/incite/vite.config.ts): Configures how Vite compiles React code and formats output chunks (`content.js`, `background.js`, `sidepanel.html`).
+* [public/manifest.json](file:///d:/incite/public/manifest.json): The master Chrome Extension configuration file defining permissions, scripts, icons, and matched URLs.
+* [src/types/insight.ts](file:///d:/incite/src/types/insight.ts): Defines structural models for `Insight`, `Collection`, and user modes.
+* [src/lib/db.ts](file:///d:/incite/src/lib/db.ts): Connects to Dexie, handles database updates, database healing, and backups (Import/Export).
+* [src/lib/search.ts](file:///d:/incite/src/lib/search.ts): Integrates Fuse.js fuzzy search with custom match weights (titles and highlights get double priority over context).
+* [src/lib/chatgpt-dom.ts](file:///d:/incite/src/lib/chatgpt-dom.ts): Contains scraper selectors to read the ChatGPT web interface and extract message blocks.
+* [src/content/index.tsx](file:///d:/incite/src/content/index.tsx): The script injected into ChatGPT pages that detects highlights, serializes DOM ranges, handles page scrolling, and overlays selection bubbles.
+* [src/content/content.css](file:///d:/incite/src/content/content.css): CSS rules for the floating menu bubbles and the glowing highlight visual effect on ChatGPT.
+* [src/sidepanel/App.tsx](file:///d:/incite/src/sidepanel/App.tsx): The main React 19 code for the Side Panel. Manages view changes, search state, folder creation, backups, and PDF rendering.
+* [src/sidepanel/InsightCard.tsx](file:///d:/incite/src/sidepanel/InsightCard.tsx): React component displaying individual highlight cards with options to edit notes, pin, delete, export, or trigger tab navigation.
 
 ---
 

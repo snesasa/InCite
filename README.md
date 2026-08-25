@@ -1,8 +1,8 @@
-# 💡 InsightVault
+# 💡 InCite
 
 > Highlight, bookmark, and organize valuable insights from your ChatGPT conversations with full context preserved—100% locally, private, and free.
 
-InsightVault is a Chrome and Edge browser extension designed for students, researchers, and developers who use ChatGPT as a learning companion. Instead of copy-pasting code, lists, and explanations into random text files, InsightVault lets you select any text inside ChatGPT to save it, organize it into collections, and jump back to the exact location in the chat with a single click.
+InCite is a Chrome and Edge browser extension designed for students, researchers, and developers who use ChatGPT as a learning companion. Instead of copy-pasting code, lists, and explanations into random text files, InCite lets you select any text inside ChatGPT to save it, organize it into collections, and jump back to the exact location in the chat with a single click.
 
 ---
 
@@ -12,11 +12,11 @@ InsightVault is a Chrome and Edge browser extension designed for students, resea
 
 | 1. Highlighting & Saving | 2. Organizing in Sidebar |
 | :---: | :---: |
-| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of side panel vault* |
+| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of side panel vault* |
 
 | 3. Jump to Context (Teal Glow) | 4. Study Guide PDF Export |
 | :---: | :---: |
-| ![Take Me There](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon128.png) <br> *Placeholder: Add screenshot of generated study notes* |
+| ![Take Me There](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of generated study notes* |
 
 ---
 
@@ -52,7 +52,7 @@ InsightVault is a Chrome and Edge browser extension designed for students, resea
 2. Click **Get** to install instantly.
 
 ### Option 2: Manual ZIP Installation
-1. Go to the **Releases** tab on this GitHub repository and download the latest `insightvault-vX.Y.Z.zip` file.
+1. Go to the **Releases** tab on this GitHub repository and download the latest `incite-vX.Y.Z.zip` file.
 2. Unzip the file to a folder on your computer.
 3. Open your browser and navigate to the extension settings:
    * Chrome: `chrome://extensions/`
@@ -60,7 +60,7 @@ InsightVault is a Chrome and Edge browser extension designed for students, resea
    * Brave: `brave://extensions/`
 4. Toggle **Developer mode** to **ON** (top right of the page).
 5. Click **Load unpacked** (top left) and select the unzipped folder.
-6. Open ChatGPT, highlight some text, and click the InsightVault toolbar icon to start!
+6. Open ChatGPT, highlight some text, and click the InCite toolbar icon to start!
 
 ---
 

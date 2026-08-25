@@ -22,7 +22,7 @@ Uncaught SyntaxError: Cannot use import statement outside a module
 ### 1. Reload the Extension
 
 1. Open `chrome://extensions/`
-2. Find **InsightVault**
+2. Find **InCite**
 3. Click the **Refresh ↻** button
 4. Close all ChatGPT tabs completely
 5. **Reopen a ChatGPT conversation**
@@ -34,24 +34,24 @@ Uncaught SyntaxError: Cannot use import statement outside a module
 3. Go to **Console** tab
 4. You should see:
    ```
-   [InsightVault] Content script loaded
-   [InsightVault] Setting up selection listener
-   [InsightVault] Content script fully initialized
+   [InCite] Content script loaded
+   [InCite] Setting up selection listener
+   [InCite] Content script fully initialized
    ```
 
 5. **Highlight text again** - you should see:
    ```
-   [InsightVault] Selection detected: (your highlighted text)
-   [InsightVault] Menu shown at {top: ..., left: ...}
+   [InCite] Selection detected: (your highlighted text)
+   [InCite] Menu shown at {top: ..., left: ...}
    ```
 
 6. Click the **"✓ Save both"** button
 7. Check console for:
    ```
-   [InsightVault] Saving insight with mode: both
+   [InCite] Saving insight with mode: both
    ```
 
-8. Click the **InsightVault icon** to open the sidebar
+8. Click the **InCite icon** to open the sidebar
 9. Your saved insight should appear! 🎉
 
 ---
@@ -88,7 +88,7 @@ Content Script (shows feedback)
    - Refresh ChatGPT page
 
 3. **Check DevTools**:
-   - Should see `[InsightVault]` logs
+   - Should see `[InCite]` logs
    - If not, extension isn't loading
 
 4. **Check dist/ folder**:

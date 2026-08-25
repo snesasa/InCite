@@ -1,8 +1,8 @@
-# 🚀 InsightVault - Getting Started
+# 🚀 InCite - Getting Started
 
 ## How It Works
 
-InsightVault is a Chrome extension that lets you highlight text in ChatGPT and save it to a personal vault.
+InCite is a Chrome extension that lets you highlight text in ChatGPT and save it to a personal vault.
 
 ### 🔄 The Flow
 
@@ -105,7 +105,7 @@ Each saved insight contains:
 
 ### Delete All Insights
 ```javascript
-const db = new InsightVaultDB();
+const db = new InCiteDB();
 await db.insights.clear();
 ```
 
@@ -114,7 +114,7 @@ Use the "⬇ Export" button in the sidebar - saves as JSON file.
 
 ### Import from Another Device
 1. Export vault on device A → JSON file
-2. Open InsightVault on device B
+2. Open InCite on device B
 3. Click "⬆ Import" → select the JSON file
 
 ---

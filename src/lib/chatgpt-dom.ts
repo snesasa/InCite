@@ -57,16 +57,16 @@ export function scrollToAndGlow(messageId: string, highlightText: string) {
   ) as HTMLElement | null;
 
   if (!messageEl) {
-    console.warn('InsightVault: could not find original message', messageId);
+    console.warn('InCite: could not find original message', messageId);
     return false;
   }
 
   messageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   // Apply a temporary glow to the whole message block as a visual anchor.
-  messageEl.classList.add('insightvault-glow');
+  messageEl.classList.add('incite-glow');
   setTimeout(() => {
-    messageEl.classList.remove('insightvault-glow');
+    messageEl.classList.remove('incite-glow');
   }, 2400);
 
   void highlightText; // reserved for future fine-grained text-range highlighting

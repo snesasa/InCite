@@ -160,7 +160,7 @@ body,
 }
 
 /* Premium styling for rendered rich content (tables, bold text) inside highlights/modals */
-.insightvault-rich-content table {
+.incite-rich-content table {
   border-collapse: collapse;
   width: 100%;
   margin: 10px 0;
@@ -174,7 +174,7 @@ body,
   white-space: normal !important;
 }
 
-.insightvault-rich-content th {
+.incite-rich-content th {
   background-color: #f1f5f9;
   color: #0f172a;
   font-weight: 700;
@@ -184,7 +184,7 @@ body,
   white-space: normal !important;
 }
 
-.insightvault-rich-content td {
+.incite-rich-content td {
   padding: 8px 12px;
   border-bottom: 1px solid #e2e8f0;
   color: #334155;
@@ -192,26 +192,26 @@ body,
   white-space: normal !important;
 }
 
-.insightvault-rich-content tr:last-child td {
+.incite-rich-content tr:last-child td {
   border-bottom: none;
 }
 
-.insightvault-rich-content tr:hover {
+.incite-rich-content tr:hover {
   background-color: #f8fafc;
 }
 
-.insightvault-rich-content strong,
-.insightvault-rich-content b {
+.incite-rich-content strong,
+.incite-rich-content b {
   font-weight: 700;
   color: #0f172a;
 }
 
-.insightvault-rich-content h1,
-.insightvault-rich-content h2,
-.insightvault-rich-content h3,
-.insightvault-rich-content h4,
-.insightvault-rich-content h5,
-.insightvault-rich-content h6 {
+.incite-rich-content h1,
+.incite-rich-content h2,
+.incite-rich-content h3,
+.incite-rich-content h4,
+.incite-rich-content h5,
+.incite-rich-content h6 {
   font-weight: 700;
   color: #0f172a;
   margin-top: 12px;
@@ -219,51 +219,51 @@ body,
   line-height: 1.3;
 }
 
-.insightvault-rich-content h1 { font-size: 1.4em; }
-.insightvault-rich-content h2 { font-size: 1.25em; }
-.insightvault-rich-content h3 { font-size: 1.15em; }
-.insightvault-rich-content h4 { font-size: 1.05em; }
-.insightvault-rich-content h5 { font-size: 1em; }
-.insightvault-rich-content h6 { font-size: 0.9em; }
+.incite-rich-content h1 { font-size: 1.4em; }
+.incite-rich-content h2 { font-size: 1.25em; }
+.incite-rich-content h3 { font-size: 1.15em; }
+.incite-rich-content h4 { font-size: 1.05em; }
+.incite-rich-content h5 { font-size: 1em; }
+.incite-rich-content h6 { font-size: 0.9em; }
 
 /* Premium styling for lists inside rich highlights/modals */
-.insightvault-rich-content ul,
-.insightvault-rich-content ol {
+.incite-rich-content ul,
+.incite-rich-content ol {
   margin-top: 8px !important;
   margin-bottom: 8px !important;
   padding-left: 24px !important;
   display: block !important;
 }
 
-.insightvault-rich-content ul {
+.incite-rich-content ul {
   list-style-type: disc !important;
 }
 
-.insightvault-rich-content ol {
+.incite-rich-content ol {
   list-style-type: decimal !important;
 }
 
-.insightvault-rich-content ul ul {
+.incite-rich-content ul ul {
   list-style-type: circle !important;
 }
 
-.insightvault-rich-content ul ul ul {
+.incite-rich-content ul ul ul {
   list-style-type: square !important;
 }
 
-.insightvault-rich-content li {
+.incite-rich-content li {
   margin-bottom: 4px !important;
   white-space: normal !important;
   display: list-item !important;
 }
 
-.insightvault-rich-content li p {
+.incite-rich-content li p {
   margin: 0 !important;
   display: inline !important;
 }
 
 /* ── Code block layout ───────────────────────────────────────────────────── */
-.insightvault-rich-content pre {
+.incite-rich-content pre {
   background-color: #0f172a !important;
   border: 1px solid #1e293b !important;
   border-radius: 8px !important;
@@ -275,8 +275,8 @@ body,
   line-height: 1.6 !important;
 }
 
-.insightvault-rich-content pre code,
-.insightvault-rich-content code {
+.incite-rich-content pre code,
+.incite-rich-content code {
   font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, monospace !important;
   font-size: 12px !important;
   color: #e2e8f0 !important;
@@ -287,7 +287,7 @@ body,
 }
 
 /* Inline code (not inside pre) */
-.insightvault-rich-content :not(pre) > code {
+.incite-rich-content :not(pre) > code {
   background-color: #1e293b !important;
   color: #7dd3fc !important;
   padding: 1px 6px !important;
@@ -297,7 +297,7 @@ body,
 }
 
 /* Language label emitted by ChatGPT (div.bg-token-surface-primary or similar) */
-.insightvault-rich-content pre > div:first-child:not(:has(code)) {
+.incite-rich-content pre > div:first-child:not(:has(code)) {
   color: #64748b !important;
   font-size: 10px !important;
   font-weight: 600 !important;
@@ -308,97 +308,97 @@ body,
 }
 
 /* ── highlight.js, PrismJS, and Monaco token colours (Light Theme) ─────────── */
-.insightvault-rich-content .hljs-comment,
-.insightvault-rich-content .hljs-quote,
-.insightvault-rich-content .token.comment,
-.insightvault-rich-content .token.blockquote {
+.incite-rich-content .hljs-comment,
+.incite-rich-content .hljs-quote,
+.incite-rich-content .token.comment,
+.incite-rich-content .token.blockquote {
   color: #6e7781 !important;
   font-style: italic !important;
 }
 
-.insightvault-rich-content .hljs-keyword,
-.insightvault-rich-content .hljs-selector-tag,
-.insightvault-rich-content .hljs-addition,
-.insightvault-rich-content .token.keyword,
-.insightvault-rich-content .token.selector,
-.insightvault-rich-content .token.atrule {
+.incite-rich-content .hljs-keyword,
+.incite-rich-content .hljs-selector-tag,
+.incite-rich-content .hljs-addition,
+.incite-rich-content .token.keyword,
+.incite-rich-content .token.selector,
+.incite-rich-content .token.atrule {
   color: #cf222e !important; /* GitHub red */
   font-weight: 600 !important;
 }
 
-.insightvault-rich-content .hljs-number,
-.insightvault-rich-content .hljs-literal,
-.insightvault-rich-content .hljs-variable,
-.insightvault-rich-content .hljs-template-variable,
-.insightvault-rich-content .hljs-tag .hljs-attr,
-.insightvault-rich-content .token.number,
-.insightvault-rich-content .token.boolean,
-.insightvault-rich-content .token.variable,
-.insightvault-rich-content .token.constant,
-.insightvault-rich-content .token.property,
-.insightvault-rich-content .token.symbol {
+.incite-rich-content .hljs-number,
+.incite-rich-content .hljs-literal,
+.incite-rich-content .hljs-variable,
+.incite-rich-content .hljs-template-variable,
+.incite-rich-content .hljs-tag .hljs-attr,
+.incite-rich-content .token.number,
+.incite-rich-content .token.boolean,
+.incite-rich-content .token.variable,
+.incite-rich-content .token.constant,
+.incite-rich-content .token.property,
+.incite-rich-content .token.symbol {
   color: #0550ae !important; /* GitHub blue */
 }
 
-.insightvault-rich-content .hljs-string,
-.insightvault-rich-content .hljs-regexp,
-.insightvault-rich-content .hljs-template-tag,
-.insightvault-rich-content .token.string,
-.insightvault-rich-content .token.regex,
-.insightvault-rich-content .token.char,
-.insightvault-rich-content .token.attr-value {
+.incite-rich-content .hljs-string,
+.incite-rich-content .hljs-regexp,
+.incite-rich-content .hljs-template-tag,
+.incite-rich-content .token.string,
+.incite-rich-content .token.regex,
+.incite-rich-content .token.char,
+.incite-rich-content .token.attr-value {
   color: #0a3069 !important; /* GitHub dark blue string */
 }
 
-.insightvault-rich-content .hljs-title,
-.insightvault-rich-content .hljs-title.class_,
-.insightvault-rich-content .hljs-title.function_,
-.insightvault-rich-content .token.function,
-.insightvault-rich-content .token.class-name,
-.insightvault-rich-content .token.classname {
+.incite-rich-content .hljs-title,
+.incite-rich-content .hljs-title.class_,
+.incite-rich-content .hljs-title.function_,
+.incite-rich-content .token.function,
+.incite-rich-content .token.class-name,
+.incite-rich-content .token.classname {
   color: #8250df !important; /* GitHub purple */
 }
 
-.insightvault-rich-content .hljs-built_in,
-.insightvault-rich-content .hljs-builtin-name,
-.insightvault-rich-content .token.builtin,
-.insightvault-rich-content .token.important {
+.incite-rich-content .hljs-built_in,
+.incite-rich-content .hljs-builtin-name,
+.incite-rich-content .token.builtin,
+.incite-rich-content .token.important {
   color: #0550ae !important;
 }
 
-.insightvault-rich-content .hljs-params,
-.insightvault-rich-content .hljs-attr,
-.insightvault-rich-content .token.parameter,
-.insightvault-rich-content .token.attr-name {
+.incite-rich-content .hljs-params,
+.incite-rich-content .hljs-attr,
+.incite-rich-content .token.parameter,
+.incite-rich-content .token.attr-name {
   color: #953800 !important; /* GitHub orange */
 }
 
-.insightvault-rich-content .token.punctuation,
-.insightvault-rich-content .token.operator {
+.incite-rich-content .token.punctuation,
+.incite-rich-content .token.operator {
   color: #24292f !important;
 }
 
-.insightvault-rich-content .hljs-type,
-.insightvault-rich-content .hljs-class .hljs-title {
+.incite-rich-content .hljs-type,
+.incite-rich-content .hljs-class .hljs-title {
   color: #8250df !important;
 }
 
-.insightvault-rich-content .hljs-symbol,
-.insightvault-rich-content .hljs-bullet,
-.insightvault-rich-content .hljs-link {
+.incite-rich-content .hljs-symbol,
+.incite-rich-content .hljs-bullet,
+.incite-rich-content .hljs-link {
   color: #cf222e !important;
 }
 
-.insightvault-rich-content .hljs-deletion,
-.insightvault-rich-content .hljs-meta {
+.incite-rich-content .hljs-deletion,
+.incite-rich-content .hljs-meta {
   color: #8250df !important;
 }
 
-.insightvault-rich-content .hljs-emphasis {
+.incite-rich-content .hljs-emphasis {
   font-style: italic !important;
 }
 
-.insightvault-rich-content .hljs-strong {
+.incite-rich-content .hljs-strong {
   font-weight: bold !important;
 }
 
@@ -542,8 +542,8 @@ body,
    We explicitly exclude our own syntax highlighting classes so they still apply! */
 .iv-code-block span:not([class*="hljs"]):not([class*="token"]),
 .iv-code-block div:not([class*="hljs"]):not([class*="token"]),
-.insightvault-rich-content pre span:not([class*="hljs"]):not([class*="token"]),
-.insightvault-rich-content pre div:not([class*="hljs"]):not([class*="token"]) {
+.incite-rich-content pre span:not([class*="hljs"]):not([class*="token"]),
+.incite-rich-content pre div:not([class*="hljs"]):not([class*="token"]) {
   color: #24292f !important;
   background-color: transparent !important;
   border-color: transparent !important;
@@ -552,20 +552,20 @@ body,
 
 /* Also ensure no random black borders appear from ChatGPT's original wrappers */
 .iv-code-pre *,
-.insightvault-rich-content pre * {
+.incite-rich-content pre * {
   border-color: transparent !important;
 }
 
 /* Hard override for ChatGPT's Monaco editor tokens (mtk1, mtk2, etc) */
 .iv-code-block [class*="mtk"],
-.insightvault-rich-content pre [class*="mtk"] {
+.incite-rich-content pre [class*="mtk"] {
   color: #24292f !important;
 }
 
-/* Override insightvault-rich-content's pre/code defaults inside CodeBlock
+/* Override incite-rich-content's pre/code defaults inside CodeBlock
    so hljs colours still apply but the container styles don't conflict */
-.iv-code-pre.insightvault-rich-content pre,
-.iv-code-block .insightvault-rich-content pre {
+.iv-code-pre.incite-rich-content pre,
+.iv-code-block .incite-rich-content pre {
   background-color: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -573,7 +573,7 @@ body,
 }
 
 /* Default styling for code blocks inside mixed rich text */
-.insightvault-rich-content pre {
+.incite-rich-content pre {
   background-color: #f6f8fa !important;
   color: #24292f !important;
   border: 1px solid #d0d7de !important;
@@ -585,13 +585,13 @@ body,
   margin: 12px 0 !important;
 }
 
-.insightvault-rich-content code {
+.incite-rich-content code {
   font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, Consolas, 'Courier New', monospace;
   color: #24292f;
 }
 
 /* Inline code styling */
-.insightvault-rich-content :not(pre) > code {
+.incite-rich-content :not(pre) > code {
   background-color: rgba(175, 184, 193, 0.2) !important;
   color: #cf222e !important;
   padding: 2px 5px !important;
@@ -606,7 +606,7 @@ body,
 /* ChatGPT renders math twice: once visually (.katex-html) and once for screen 
    readers (.katex-mathml). We must hide the screen reader version to prevent 
    the equations from appearing twice. */
-.insightvault-rich-content .katex-mathml,
-.insightvault-rich-content .sr-only {
+.incite-rich-content .katex-mathml,
+.incite-rich-content .sr-only {
   display: none !important;
 }

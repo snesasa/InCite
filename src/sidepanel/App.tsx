@@ -152,8 +152,8 @@ export default function App() {
   // Listen to new insights or changes via chrome storage for real-time process sync
   useEffect(() => {
     const handleStorageChange = (changes: any, areaName: string) => {
-      if (areaName === 'local' && changes['insightvault_db_write_time']) {
-        console.log('[InsightVault Sidepanel] Real-time DB update detected, refreshing...');
+      if (areaName === 'local' && changes['incite_db_write_time']) {
+        console.log('[InCite Sidepanel] Real-time DB update detected, refreshing...');
         refresh();
       }
     };
@@ -346,7 +346,7 @@ export default function App() {
 
       // Clear the corresponding highlights in chrome.storage.local
       for (const [convoId, selectionIds] of Object.entries(selectionsByConvo)) {
-        const key = `insightvault_local_highlights_${convoId}`;
+        const key = `incite_local_highlights_${convoId}`;
         await new Promise<void>((resolve) => {
           chrome.storage.local.get([key], (res) => {
             const existing = (res[key] || []) as any[];
@@ -364,7 +364,7 @@ export default function App() {
       chrome.tabs.query({ url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
         tabs.forEach((tab) => {
           if (tab.id) {
-            chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => { });
+            chrome.tabs.sendMessage(tab.id, { type: 'INCITE_HIGHLIGHTS_RELOAD' }).catch(() => { });
           }
         });
       });
@@ -392,7 +392,7 @@ export default function App() {
   async function handleDeleteInsight(id: string) {
     const insightToDelete = insights.find((i) => i.id === id);
     if (insightToDelete && insightToDelete.selectionId) {
-      const key = `insightvault_local_highlights_${insightToDelete.conversationId}`;
+      const key = `incite_local_highlights_${insightToDelete.conversationId}`;
       chrome.storage.local.get([key], (res) => {
         const existing = (res[key] || []) as any[];
         const filtered = existing.filter((h: any) => h.id !== insightToDelete.selectionId);
@@ -400,7 +400,7 @@ export default function App() {
           chrome.tabs.query({ active: true, url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
             tabs.forEach((tab) => {
               if (tab.id) {
-                chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => { });
+                chrome.tabs.sendMessage(tab.id, { type: 'INCITE_HIGHLIGHTS_RELOAD' }).catch(() => { });
               }
             });
           });
@@ -413,7 +413,7 @@ export default function App() {
 
   function handleOpenContext(insight: Insight) {
     chrome.runtime.sendMessage({
-      type: 'INSIGHTVAULT_OPEN_CONTEXT',
+      type: 'INCITE_OPEN_CONTEXT',
       insightId: insight.id,
       conversationId: insight.conversationId,
       messageId: insight.messageId,
@@ -565,7 +565,7 @@ export default function App() {
         <div style="border-bottom: 2px solid #e2e8f0; padding-bottom: 20px;">
           <h1 style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.05em;">${viewName}</h1>
           <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; font-weight: 500;">
-            <span>INSIGHTVAULT STUDY NOTES</span>
+            <span>INCITE STUDY NOTES</span>
             <span>Exported: ${formattedDate} &bull; ${insightsToExport.length} insights</span>
           </div>
         </div>
@@ -576,7 +576,7 @@ export default function App() {
       for (let index = 0; index < insightsToExport.length; index++) {
         const insight = insightsToExport[index];
         const dateStr = new Date(insight.createdAt).toLocaleDateString();
-        const sourceName = insight.conversationTitle || 'Insight Vault';
+        const sourceName = insight.conversationTitle || 'InCite';
 
         let html = `
           <div style="break-inside: avoid; page-break-inside: avoid;">
@@ -611,7 +611,7 @@ export default function App() {
           html += `
             <div style="background-color: #f0fdfa; border-left: 4px solid #14b8a6; padding: 16px; border-radius: 0 8px 8px 0;">
               <div style="font-size: 12px; font-weight: 700; color: #0d9488; margin-bottom: 8px;">Highlighted Insight</div>
-              <div class="insightvault-rich-content" style="font-size: 14px; line-height: 1.6; color: #1e293b;">
+              <div class="incite-rich-content" style="font-size: 14px; line-height: 1.6; color: #1e293b;">
                 ${insight.highlightHtml || insight.highlightText}
               </div>
             </div>
@@ -916,7 +916,7 @@ export default function App() {
   async function handleExport() {
     const json = await exportVault();
     const blob = new Blob([json], { type: 'application/json' });
-    downloadFile(blob, `insightvault-export-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadFile(blob, `incite-export-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function handleImport() {
@@ -950,8 +950,8 @@ export default function App() {
           {/* Logo & Header */}
           <div className="px-5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <img src="icons/icon48.png" className="w-7 h-7 flex-shrink-0 object-contain" alt="InsightVault Logo" />
-              <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">InsightVault</h1>
+              <img src="icons/icon1024.png" className="w-7 h-7 flex-shrink-0 object-contain" alt="InCite Logo" />
+              <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">InCite</h1>
             </div>
             <button
               onClick={() => setIsSidebarCollapsed(true)}
@@ -1408,7 +1408,7 @@ export default function App() {
                   />
                 ) : viewingContextInsight.highlightHtml ? (
                   <div
-                    className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 insightvault-rich-content"
+                    className="text-xs text-slate-800 leading-relaxed font-semibold bg-teal-50/40 border-l-4 border-teal-500 p-4 rounded-r-xl shadow-sm ring-1 ring-teal-500/10 hover:shadow-md transition-shadow duration-200 incite-rich-content"
                     dangerouslySetInnerHTML={{ __html: viewingContextInsight.highlightHtml }}
                   />
                 ) : (
@@ -1492,7 +1492,7 @@ export default function App() {
                           : 'Vault'}
                   </h1>
                   <div className="flex justify-between items-center text-xs text-slate-400 font-semibold mt-2">
-                    <span>INSIGHTVAULT STUDY NOTES</span>
+                    <span>INCITE STUDY NOTES</span>
                     <span>
                       Exported: {new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })} • {displayedInsights.length} insight{displayedInsights.length === 1 ? '' : 's'}
                     </span>
@@ -1539,7 +1539,7 @@ export default function App() {
                             />
                           ) : insight.highlightHtml ? (
                             <div
-                              className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold insightvault-rich-content"
+                              className="text-xs text-slate-800 bg-teal-50/40 border border-teal-100 border-l-4 border-l-teal-600 rounded-r-lg p-3 leading-relaxed font-semibold incite-rich-content"
                               dangerouslySetInnerHTML={{ __html: insight.highlightHtml }}
                             />
                           ) : (

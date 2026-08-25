@@ -165,7 +165,7 @@ export default function InsightCard({
         />
       ) : insight.highlightHtml ? (
         <div 
-          className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic insightvault-rich-content"
+          className="text-sm leading-relaxed text-slate-700 bg-slate-50 border-l-3 border-teal-500 px-3 py-2 rounded-r-lg italic incite-rich-content"
           dangerouslySetInnerHTML={{ __html: insight.highlightHtml }} 
         />
       ) : (

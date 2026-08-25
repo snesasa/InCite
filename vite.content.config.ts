@@ -9,7 +9,7 @@ export default defineConfig({
     emptyOutDir: false,
     lib: {
       entry: resolve(__dirname, 'src/content/index.tsx'),
-      name: 'InsightVaultContent',
+      name: 'InCiteContent',
       formats: ['iife'],
       fileName: () => 'content.js',
     },

@@ -9,7 +9,7 @@ import { detectCodeInsight } from '../lib/codeDetection';
 import type { Insight, Collection } from '../types/insight';
 import './content.css';
 
-console.log('[InsightVault] Content script loaded');
+console.log('[InCite] Content script loaded');
 
 // Helper to check if the extension context is still active/valid
 function isContextValid(): boolean {
@@ -30,7 +30,7 @@ async function saveInsightViaBackground(insight: Insight): Promise<string> {
   }
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
-      { type: 'INSIGHTVAULT_SAVE_INSIGHT', insight },
+      { type: 'INCITE_SAVE_INSIGHT', insight },
       (response) => {
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
@@ -49,7 +49,7 @@ async function getCollectionsViaBackground(): Promise<Collection[]> {
     throw new Error('Extension context invalidated. Please refresh the page.');
   }
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_GET_COLLECTIONS' }, (response) => {
+    chrome.runtime.sendMessage({ type: 'INCITE_GET_COLLECTIONS' }, (response) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
       } else if (response?.error) {
@@ -66,7 +66,7 @@ async function createCollectionViaBackground(name: string): Promise<Collection> 
     throw new Error('Extension context invalidated. Please refresh the page.');
   }
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_CREATE_COLLECTION', name }, (response) => {
+    chrome.runtime.sendMessage({ type: 'INCITE_CREATE_COLLECTION', name }, (response) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
       } else if (response?.error) {
@@ -96,11 +96,11 @@ interface LocalHighlight {
 
 async function getLocalHighlights(conversationId: string): Promise<LocalHighlight[]> {
   if (!isContextValid()) {
-    console.warn('[InsightVault] Extension context is invalid. Please refresh the page.');
+    console.warn('[InCite] Extension context is invalid. Please refresh the page.');
     return [];
   }
   return new Promise<LocalHighlight[]>((resolve) => {
-    const key = `insightvault_local_highlights_${conversationId}`;
+    const key = `incite_local_highlights_${conversationId}`;
     chrome.storage.local.get([key], (res) => {
       resolve((res[key] as LocalHighlight[]) || []);
     });
@@ -114,7 +114,7 @@ async function saveLocalHighlight(conversationId: string, highlight: LocalHighli
   const existing = await getLocalHighlights(conversationId);
   if (existing.some(h => h.id === highlight.id)) return;
   existing.push(highlight);
-  const key = `insightvault_local_highlights_${conversationId}`;
+  const key = `incite_local_highlights_${conversationId}`;
   return new Promise((resolve) => {
     chrome.storage.local.set({ [key]: existing }, () => resolve());
   });
@@ -181,7 +181,7 @@ function deserializeRange(messageEl: HTMLElement, domPath: string, startOffset: 
     range.setEnd(endContainer, endOffset);
     return range;
   } catch (e) {
-    console.error('[InsightVault] Failed to deserialize range:', e);
+    console.error('[InCite] Failed to deserialize range:', e);
     return null;
   }
 }
@@ -558,7 +558,7 @@ function getSurroundingContext(range: Range, root: HTMLElement, contextLength = 
       after: afterText
     };
   } catch (err) {
-    console.error('[InsightVault] Failed to get surrounding context:', err);
+    console.error('[InCite] Failed to get surrounding context:', err);
     return { before: '', after: '' };
   }
 }
@@ -653,7 +653,7 @@ function findSiblingBlock(el: HTMLElement, direction: 'prev' | 'next', root: HTM
       }
     }
   } catch (walkerErr) {
-    console.error('[InsightVault] TreeWalker sibling lookup failed:', walkerErr);
+    console.error('[InCite] TreeWalker sibling lookup failed:', walkerErr);
   }
 
   return null;
@@ -697,7 +697,7 @@ function extractParagraphContext(range: Range, root: HTMLElement): {
       }
     }
   } catch (err) {
-    console.error('[InsightVault] Paragraph context extraction error:', err);
+    console.error('[InCite] Paragraph context extraction error:', err);
   }
 
   // Fallback 1: use selection text if element text was empty
@@ -716,7 +716,7 @@ function extractParagraphContext(range: Range, root: HTMLElement): {
         nextText = surrounding.after.trim() ? surrounding.after.trim() + '...' : '';
       }
     } catch (fallbackErr) {
-      console.error('[InsightVault] Fallback text snippet generation error:', fallbackErr);
+      console.error('[InCite] Fallback text snippet generation error:', fallbackErr);
     }
   }
 
@@ -776,7 +776,7 @@ function highlightRange(range: Range, selectionId: string, isTemporaryGlow = fal
     const afterText = text.substring(endIdx);
 
     const span = document.createElement('span');
-    span.className = isTemporaryGlow ? 'insightvault-temp-glow' : 'insightvault-highlight';
+    span.className = isTemporaryGlow ? 'incite-temp-glow' : 'incite-highlight';
     span.setAttribute('data-selection-id', selectionId);
     span.textContent = selectedText;
 
@@ -801,7 +801,7 @@ function highlightRange(range: Range, selectionId: string, isTemporaryGlow = fal
 
 // Helper to remove temporary glow spans
 function removeTemporaryGlows(selectionId: string) {
-  const spans = document.querySelectorAll(`span.insightvault-temp-glow[data-selection-id="${selectionId}"]`);
+  const spans = document.querySelectorAll(`span.incite-temp-glow[data-selection-id="${selectionId}"]`);
   spans.forEach(span => {
     const parent = span.parentNode;
     if (parent) {
@@ -814,26 +814,26 @@ function removeTemporaryGlows(selectionId: string) {
 
 // Premium Toast Notification helper
 function showToast(message: string, duration = 3000) {
-  let toastContainer = document.getElementById('insightvault-toast-container') as HTMLDivElement | null;
+  let toastContainer = document.getElementById('incite-toast-container') as HTMLDivElement | null;
   if (!toastContainer) {
     toastContainer = document.createElement('div');
-    toastContainer.id = 'insightvault-toast-container';
-    toastContainer.className = 'insightvault-toast-container';
+    toastContainer.id = 'incite-toast-container';
+    toastContainer.className = 'incite-toast-container';
     document.body.appendChild(toastContainer);
   }
 
   const toast = document.createElement('div');
-  toast.className = 'insightvault-toast';
+  toast.className = 'incite-toast';
   toast.textContent = message;
   toastContainer.appendChild(toast);
 
   requestAnimationFrame(() => {
-    toast.classList.add('insightvault-toast-show');
+    toast.classList.add('incite-toast-show');
   });
 
   setTimeout(() => {
-    toast.classList.remove('insightvault-toast-show');
-    toast.classList.add('insightvault-toast-hide');
+    toast.classList.remove('incite-toast-show');
+    toast.classList.add('incite-toast-hide');
     toast.addEventListener('transitionend', () => {
       toast.remove();
     });
@@ -948,7 +948,7 @@ class SelectionMenu {
     this.handleSelectionChange();
   };
   private clickOutsideListenerRef = (e: MouseEvent) => {
-    if (!this.menuElement || !this.menuElement.classList.contains('insightvault-menu-show')) return;
+    if (!this.menuElement || !this.menuElement.classList.contains('incite-menu-show')) return;
     const target = e.target as HTMLElement;
     if (!this.menuElement.contains(target)) {
       this.hide();
@@ -958,18 +958,18 @@ class SelectionMenu {
   private mutationTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private messageListenerRef = (message: any) => {
-    console.log('[InsightVault] Message received:', message);
-    if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
+    console.log('[InCite] Message received:', message);
+    if (message?.type === 'INCITE_SCROLL_TO_MESSAGE') {
       this.scrollToAndGlowSelection(message);
-    } else if (message?.type === 'INSIGHTVAULT_HIGHLIGHTS_RELOAD') {
+    } else if (message?.type === 'INCITE_HIGHLIGHTS_RELOAD') {
       this.loadConversationState();
     }
   };
 
   private storageListenerRef = (changes: any, areaName: string) => {
     if (!isContextValid()) return;
-    if (areaName === 'local' && changes['insightvault_pending_scroll']) {
-      const newValue = changes['insightvault_pending_scroll'].newValue;
+    if (areaName === 'local' && changes['incite_pending_scroll']) {
+      const newValue = changes['incite_pending_scroll'].newValue;
       if (newValue) {
         this.checkAndProcessPendingScroll();
       }
@@ -1000,7 +1000,7 @@ class SelectionMenu {
   }
 
   public destroy() {
-    console.log('[InsightVault] Destroying SelectionMenu instance');
+    console.log('[InCite] Destroying SelectionMenu instance');
     document.removeEventListener('selectionchange', this.selectionChangeListenerRef);
     document.removeEventListener('mousedown', this.clickOutsideListenerRef);
     document.removeEventListener('keydown', this.keydownListenerRef);
@@ -1033,14 +1033,14 @@ class SelectionMenu {
     if (this.menuElement) {
       this.menuElement.remove();
     }
-    const modalOverlay = document.getElementById('insightvault-modal-overlay');
+    const modalOverlay = document.getElementById('incite-modal-overlay');
     if (modalOverlay) {
       modalOverlay.remove();
     }
   }
 
   private setupSelectionListener() {
-    console.log('[InsightVault] Setting up selection listener');
+    console.log('[InCite] Setting up selection listener');
     document.addEventListener('selectionchange', this.selectionChangeListenerRef);
     document.addEventListener('keydown', this.keydownListenerRef);
     document.addEventListener('mousedown', this.mousedownListenerRef);
@@ -1086,7 +1086,7 @@ class SelectionMenu {
   }
 
   private clearAllHighlightsFromDOM() {
-    const highlights = document.querySelectorAll('span.insightvault-highlight');
+    const highlights = document.querySelectorAll('span.incite-highlight');
     highlights.forEach(span => {
       const parent = span.parentNode;
       if (parent) {
@@ -1113,14 +1113,14 @@ class SelectionMenu {
     // Trigger self-healing check for old unsaved insights belonging to this chat title
     if (isContextValid()) {
       chrome.runtime.sendMessage({
-        type: 'INSIGHTVAULT_HEAL_UNSAVED_INSIGHTS',
+        type: 'INCITE_HEAL_UNSAVED_INSIGHTS',
         conversationId: convoId,
         conversationTitle: convoTitle
       }, () => {
         if (chrome.runtime.lastError) { /* ignore */ }
       });
 
-      chrome.runtime.sendMessage({ type: 'INSIGHTVAULT_GET_UNSAVED_INSIGHTS' }, (res) => {
+      chrome.runtime.sendMessage({ type: 'INCITE_GET_UNSAVED_INSIGHTS' }, (res) => {
         if (chrome.runtime.lastError || !res?.ok || !res.insights) return;
         const unsavedInsights = res.insights as Insight[];
         for (const insight of unsavedInsights) {
@@ -1155,9 +1155,9 @@ class SelectionMenu {
           }
           
           if (shouldHeal) {
-            console.log(`[InsightVault] Dynamic healing matched unsaved insight ${insight.id} to conversation ${convoId}`);
+            console.log(`[InCite] Dynamic healing matched unsaved insight ${insight.id} to conversation ${convoId}`);
             chrome.runtime.sendMessage({
-              type: 'INSIGHTVAULT_HEAL_SINGLE_INSIGHT',
+              type: 'INCITE_HEAL_SINGLE_INSIGHT',
               insightId: insight.id,
               newConversationId: convoId,
               conversationTitle: convoTitle
@@ -1176,7 +1176,7 @@ class SelectionMenu {
       try {
         await new Promise<void>((resolve, reject) => {
           chrome.runtime.sendMessage({
-            type: 'INSIGHTVAULT_UPDATE_UNSAVED_CONVERSATION_ID',
+            type: 'INCITE_UPDATE_UNSAVED_CONVERSATION_ID',
             insightIds: idsToUpdate,
             newConversationId: convoId,
             newConversationTitle: getConversationTitle()
@@ -1186,7 +1186,7 @@ class SelectionMenu {
             else resolve();
           });
         });
-        console.log(`[InsightVault] Migrated ${idsToUpdate.length} unsaved insights to new conversation ID: ${convoId}`);
+        console.log(`[InCite] Migrated ${idsToUpdate.length} unsaved insights to new conversation ID: ${convoId}`);
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         if (errMsg.includes('context invalidated') || errMsg.includes('Context invalidated')) {
@@ -1195,7 +1195,7 @@ class SelectionMenu {
           }
           return;
         }
-        console.error('[InsightVault] Failed to migrate unsaved insights:', err);
+        console.error('[InCite] Failed to migrate unsaved insights:', err);
       }
     }
 
@@ -1205,7 +1205,7 @@ class SelectionMenu {
     this.clearAllHighlightsFromDOM();
 
     if (!isContextValid()) {
-      console.warn('[InsightVault] Extension context is invalid. Please refresh the page.');
+      console.warn('[InCite] Extension context is invalid. Please refresh the page.');
       return;
     }
 
@@ -1213,7 +1213,7 @@ class SelectionMenu {
     try {
       const response = await new Promise<any>((resolve, reject) => {
         chrome.runtime.sendMessage({
-          type: 'INSIGHTVAULT_GET_CONVERSATION_INSIGHTS',
+          type: 'INCITE_GET_CONVERSATION_INSIGHTS',
           conversationId: convoId
         }, (res) => {
           if (chrome.runtime.lastError) reject(chrome.runtime.lastError);
@@ -1231,7 +1231,7 @@ class SelectionMenu {
         }
         return;
       }
-      console.error('[InsightVault] Failed to load conversation insights:', e);
+      console.error('[InCite] Failed to load conversation insights:', e);
     }
 
     // Load local highlights
@@ -1254,7 +1254,7 @@ class SelectionMenu {
       const currentConvoId = getConversationId();
       const currentUrl = window.location.href;
 
-      const key = 'insightvault_pending_scroll';
+      const key = 'incite_pending_scroll';
       const res = await new Promise<any>((resolve) => {
         chrome.storage.local.get([key], (r) => resolve(r));
       });
@@ -1330,7 +1330,7 @@ class SelectionMenu {
           this.mutationObserver.disconnect();
         }
       } else {
-        console.error('[InsightVault] Error checking pending scroll:', e);
+        console.error('[InCite] Error checking pending scroll:', e);
       }
     } finally {
       this.isProcessingPendingScroll = false;
@@ -1359,7 +1359,7 @@ class SelectionMenu {
     for (const h of allStored) {
       if (this.failedMatchesSet.has(h.id)) continue;
 
-      const existingSpans = document.querySelectorAll(`span.insightvault-highlight[data-selection-id="${h.id}"]`);
+      const existingSpans = document.querySelectorAll(`span.incite-highlight[data-selection-id="${h.id}"]`);
       if (existingSpans.length > 0) continue;
 
       const messageEl = h.messageId && h.messageId !== 'unknown'
@@ -1396,7 +1396,7 @@ class SelectionMenu {
                               messageEl.querySelector('.result-streaming') !== null;
           if (!isStreaming) {
             this.failedMatchesSet.add(h.id);
-            console.log(`[InsightVault] Bypassing future DOM searches for highlight: ${h.id} (not found and not streaming)`);
+            console.log(`[InCite] Bypassing future DOM searches for highlight: ${h.id} (not found and not streaming)`);
           }
         } else {
           this.failedMatchesSet.add(h.id);
@@ -1459,7 +1459,7 @@ class SelectionMenu {
   private processSelection() {
     if (this.isGlowing) return;
 
-    const modalOverlay = document.getElementById('insightvault-modal-overlay');
+    const modalOverlay = document.getElementById('incite-modal-overlay');
     if (modalOverlay && modalOverlay.style.display === 'flex') {
       return;
     }
@@ -1490,7 +1490,7 @@ class SelectionMenu {
     const anchorElElement = anchorEl instanceof HTMLElement ? anchorEl : anchorEl.parentElement;
     if (
       anchorElElement && (
-        anchorElElement.closest('#insightvault-root, #insightvault-toast-container, #insightvault-modal-overlay, .insightvault-menu') ||
+        anchorElElement.closest('#incite-root, #incite-toast-container, #incite-modal-overlay, .incite-menu') ||
         anchorElElement.tagName === 'INPUT' ||
         anchorElElement.tagName === 'TEXTAREA'
       )
@@ -1523,7 +1523,7 @@ class SelectionMenu {
         'th', 'td', 'tr', 'table', 'tbody', 'thead'
       ];
 
-      while (node && node instanceof HTMLElement && !node.hasAttribute('data-message-id') && node.id !== 'insightvault-root') {
+      while (node && node instanceof HTMLElement && !node.hasAttribute('data-message-id') && node.id !== 'incite-root') {
         const tagName = node.tagName.toLowerCase();
         if (preserveTags.includes(tagName)) {
            const clone = node.cloneNode(false) as HTMLElement;
@@ -1535,7 +1535,7 @@ class SelectionMenu {
       
       this.selectedHtml = html;
     } catch (err) {
-      console.error('[InsightVault] Failed to capture HTML of selection:', err);
+      console.error('[InCite] Failed to capture HTML of selection:', err);
       this.selectedHtml = '';
     }
 
@@ -1605,17 +1605,17 @@ class SelectionMenu {
   private show() {
     if (!this.menuElement) {
       this.menuElement = document.createElement('div');
-      this.menuElement.id = 'insightvault-menu';
-      this.menuElement.className = 'insightvault-menu insightvault-menu-hide';
+      this.menuElement.id = 'incite-menu';
+      this.menuElement.className = 'incite-menu incite-menu-hide';
       document.body.appendChild(this.menuElement);
 
       this.menuElement.innerHTML = `
-        <button class="insightvault-menu-btn insightvault-menu-primary" id="insightvault-open-modal-btn" title="Save highlight/bookmark">
+        <button class="incite-menu-btn incite-menu-primary" id="incite-open-modal-btn" title="Save highlight/bookmark">
           Save Insight
         </button>
       `;
 
-      const btn = this.menuElement.querySelector('#insightvault-open-modal-btn') as HTMLButtonElement;
+      const btn = this.menuElement.querySelector('#incite-open-modal-btn') as HTMLButtonElement;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.hide();
@@ -1636,17 +1636,17 @@ class SelectionMenu {
       this.menuElement.style.left = `${this.position.left}px`;
     }
 
-    this.menuElement.classList.remove('insightvault-menu-hide');
+    this.menuElement.classList.remove('incite-menu-hide');
     void this.menuElement.offsetWidth; // Force reflow
-    this.menuElement.classList.add('insightvault-menu-show');
+    this.menuElement.classList.add('incite-menu-show');
 
     this.startInactivityTimer(6000);
   }
 
   private hide() {
-    if (this.menuElement && this.menuElement.classList.contains('insightvault-menu-show')) {
-      this.menuElement.classList.remove('insightvault-menu-show');
-      this.menuElement.classList.add('insightvault-menu-hide');
+    if (this.menuElement && this.menuElement.classList.contains('incite-menu-show')) {
+      this.menuElement.classList.remove('incite-menu-show');
+      this.menuElement.classList.add('incite-menu-hide');
     }
     this.position = null;
     this.clearInactivityTimer();
@@ -1656,63 +1656,63 @@ class SelectionMenu {
     getCollectionsViaBackground().then((collections) => {
       const defaultName = getDefaultInsightName(this.selectedText);
 
-      let modalOverlay = document.getElementById('insightvault-modal-overlay') as HTMLDivElement | null;
+      let modalOverlay = document.getElementById('incite-modal-overlay') as HTMLDivElement | null;
       if (!modalOverlay) {
         modalOverlay = document.createElement('div');
-        modalOverlay.id = 'insightvault-modal-overlay';
-        modalOverlay.className = 'insightvault-modal-overlay';
+        modalOverlay.id = 'incite-modal-overlay';
+        modalOverlay.className = 'incite-modal-overlay';
         document.body.appendChild(modalOverlay);
       }
 
       const collectionsHTML = collections.map((coll) => `
-        <label class="insightvault-collection-option">
-          <input type="radio" name="insightvault-collection-select" value="${coll.id}" ${coll.id === 'my-insights' ? 'checked' : ''}>
-          <span class="insightvault-radio-label">${coll.name}</span>
+        <label class="incite-collection-option">
+          <input type="radio" name="incite-collection-select" value="${coll.id}" ${coll.id === 'my-insights' ? 'checked' : ''}>
+          <span class="incite-radio-label">${coll.name}</span>
         </label>
       `).join('');
 
       modalOverlay.innerHTML = `
-        <div class="insightvault-modal">
-          <div class="insightvault-modal-header">
+        <div class="incite-modal">
+          <div class="incite-modal-header">
             <h3>Save Insight</h3>
           </div>
-          <div class="insightvault-modal-body">
-            <div class="insightvault-field">
-              <label for="insightvault-name-input">Insight Name <span class="insightvault-required">*</span></label>
-              <input type="text" id="insightvault-name-input" class="insightvault-text-input" placeholder="e.g. Key Concept" value="${defaultName}">
+          <div class="incite-modal-body">
+            <div class="incite-field">
+              <label for="incite-name-input">Insight Name <span class="incite-required">*</span></label>
+              <input type="text" id="incite-name-input" class="incite-text-input" placeholder="e.g. Key Concept" value="${defaultName}">
             </div>
             
-            <div class="insightvault-field">
+            <div class="incite-field">
               <label>Save To</label>
-              <div class="insightvault-collections-list">
+              <div class="incite-collections-list">
                 ${collectionsHTML}
               </div>
-              <div class="insightvault-create-collection-inline">
-                <input type="text" id="insightvault-new-collection-input" class="insightvault-text-input-sm" placeholder="Create new collection...">
-                <button type="button" id="insightvault-add-collection-btn" class="insightvault-btn-sm">+ Create</button>
+              <div class="incite-create-collection-inline">
+                <input type="text" id="incite-new-collection-input" class="incite-text-input-sm" placeholder="Create new collection...">
+                <button type="button" id="incite-add-collection-btn" class="incite-btn-sm">+ Create</button>
               </div>
             </div>
 
-            <div class="insightvault-field">
-              <label for="insightvault-notes-input">Notes (Optional)</label>
-              <textarea id="insightvault-notes-input" class="insightvault-textarea-input" placeholder="Thoughts, reminders, explanations, exam tips, action items, or personal understanding..." rows="4"></textarea>
+            <div class="incite-field">
+              <label for="incite-notes-input">Notes (Optional)</label>
+              <textarea id="incite-notes-input" class="incite-textarea-input" placeholder="Thoughts, reminders, explanations, exam tips, action items, or personal understanding..." rows="4"></textarea>
             </div>
           </div>
-          <div class="insightvault-modal-footer">
-            <button type="button" id="insightvault-cancel-btn" class="insightvault-btn-secondary">Cancel</button>
-            <button type="button" id="insightvault-save-btn" class="insightvault-btn-primary">Save Insight</button>
+          <div class="incite-modal-footer">
+            <button type="button" id="incite-cancel-btn" class="incite-btn-secondary">Cancel</button>
+            <button type="button" id="incite-save-btn" class="incite-btn-primary">Save Insight</button>
           </div>
         </div>
       `;
 
       modalOverlay.style.display = 'flex';
 
-      const nameInput = document.getElementById('insightvault-name-input') as HTMLInputElement;
-      const newCollectionInput = document.getElementById('insightvault-new-collection-input') as HTMLInputElement;
-      const addCollectionBtn = document.getElementById('insightvault-add-collection-btn') as HTMLButtonElement;
-      const cancelBtn = document.getElementById('insightvault-cancel-btn') as HTMLButtonElement;
-      const saveBtn = document.getElementById('insightvault-save-btn') as HTMLButtonElement;
-      const collectionsListContainer = modalOverlay.querySelector('.insightvault-collections-list') as HTMLDivElement;
+      const nameInput = document.getElementById('incite-name-input') as HTMLInputElement;
+      const newCollectionInput = document.getElementById('incite-new-collection-input') as HTMLInputElement;
+      const addCollectionBtn = document.getElementById('incite-add-collection-btn') as HTMLButtonElement;
+      const cancelBtn = document.getElementById('incite-cancel-btn') as HTMLButtonElement;
+      const saveBtn = document.getElementById('incite-save-btn') as HTMLButtonElement;
+      const collectionsListContainer = modalOverlay.querySelector('.incite-collections-list') as HTMLDivElement;
 
       addCollectionBtn.addEventListener('click', async () => {
         const name = newCollectionInput.value.trim();
@@ -1724,14 +1724,14 @@ class SelectionMenu {
           newCollectionInput.value = '';
 
           const label = document.createElement('label');
-          label.className = 'insightvault-collection-option';
+          label.className = 'incite-collection-option';
           label.innerHTML = `
-            <input type="radio" name="insightvault-collection-select" value="${newColl.id}" checked>
-            <span class="insightvault-radio-label">${newColl.name}</span>
+            <input type="radio" name="incite-collection-select" value="${newColl.id}" checked>
+            <span class="incite-radio-label">${newColl.name}</span>
           `;
           collectionsListContainer.appendChild(label);
         } catch (error) {
-          console.error('[InsightVault] Failed to create collection:', error);
+          console.error('[InCite] Failed to create collection:', error);
           alert('Failed to create collection.');
         } finally {
           addCollectionBtn.disabled = false;
@@ -1749,10 +1749,10 @@ class SelectionMenu {
           title = getDefaultInsightName(this.selectedText);
         }
 
-        const selectedCollectionInput = modalOverlay!.querySelector('input[name="insightvault-collection-select"]:checked') as HTMLInputElement;
+        const selectedCollectionInput = modalOverlay!.querySelector('input[name="incite-collection-select"]:checked') as HTMLInputElement;
         const collectionId = selectedCollectionInput ? selectedCollectionInput.value : 'my-insights';
 
-        const notesInput = document.getElementById('insightvault-notes-input') as HTMLTextAreaElement;
+        const notesInput = document.getElementById('incite-notes-input') as HTMLTextAreaElement;
         const notes = notesInput ? notesInput.value.trim() : '';
 
         try {
@@ -1764,7 +1764,7 @@ class SelectionMenu {
           modalOverlay!.style.display = 'none';
           window.getSelection()?.removeAllRanges();
         } catch (error) {
-          console.error('[InsightVault] Failed to save:', error);
+          console.error('[InCite] Failed to save:', error);
           showToast('Error saving');
         } finally {
           saveBtn.disabled = false;
@@ -1772,7 +1772,7 @@ class SelectionMenu {
         }
       });
     }).catch((err) => {
-      console.error('[InsightVault] Failed to get collections:', err);
+      console.error('[InCite] Failed to get collections:', err);
       showToast('❌ Failed to load collections. Please refresh.');
     });
   }
@@ -1804,7 +1804,7 @@ class SelectionMenu {
       startOffset = serialized.startOffset;
       endOffset = serialized.endOffset;
     } catch (err) {
-      console.error('[InsightVault] Failed to serialize range:', err);
+      console.error('[InCite] Failed to serialize range:', err);
     }
 
     let contextBefore = '';
@@ -1814,7 +1814,7 @@ class SelectionMenu {
       contextBefore = surrounding.before;
       contextAfter = surrounding.after;
     } catch (err) {
-      console.error('[InsightVault] Failed to get surrounding context:', err);
+      console.error('[InCite] Failed to get surrounding context:', err);
     }
 
     let previousParagraph = '';
@@ -1826,7 +1826,7 @@ class SelectionMenu {
       highlightedParagraph = paragraphs.highlightedParagraph;
       nextParagraph = paragraphs.nextParagraph;
     } catch (err) {
-      console.error('[InsightVault] Failed to extract paragraph context:', err);
+      console.error('[InCite] Failed to extract paragraph context:', err);
     }
 
     const selectionObj = {
@@ -1852,7 +1852,7 @@ class SelectionMenu {
           await saveLocalHighlight(this.conversationId, selectionObj);
           this.localHighlights.push(selectionObj);
         } catch (domErr) {
-          console.warn('[InsightVault] DOM highlighting failed, skipping visual span:', domErr);
+          console.warn('[InCite] DOM highlighting failed, skipping visual span:', domErr);
         }
       }
 
@@ -1893,7 +1893,7 @@ class SelectionMenu {
         }
 
         chrome.runtime.sendMessage({
-          type: 'INSIGHTVAULT_INSIGHT_SAVED',
+          type: 'INCITE_INSIGHT_SAVED',
           insightId,
         }).catch(() => { });
 
@@ -1906,7 +1906,7 @@ class SelectionMenu {
       showToast('Saved ✓', 1500);
 
     } catch (error) {
-      console.error('[InsightVault] Failed to save:', error);
+      console.error('[InCite] Failed to save:', error);
       showToast('Error saving');
     } finally {
       this.isLoading = false;
@@ -1915,10 +1915,10 @@ class SelectionMenu {
 
   private setupMessageListener() {
     chrome.runtime.onMessage.addListener((message) => {
-      console.log('[InsightVault] Message received:', message);
-      if (message?.type === 'INSIGHTVAULT_SCROLL_TO_MESSAGE') {
+      console.log('[InCite] Message received:', message);
+      if (message?.type === 'INCITE_SCROLL_TO_MESSAGE') {
         this.scrollToAndGlowSelection(message);
-      } else if (message?.type === 'INSIGHTVAULT_HIGHLIGHTS_RELOAD') {
+      } else if (message?.type === 'INCITE_HIGHLIGHTS_RELOAD') {
         this.loadConversationState();
       }
     });
@@ -1929,15 +1929,15 @@ class SelectionMenu {
     try {
       chrome.storage.onChanged.addListener((changes, areaName) => {
         if (!isContextValid()) return;
-        if (areaName === 'local' && changes['insightvault_pending_scroll']) {
-          const newValue = changes['insightvault_pending_scroll'].newValue;
+        if (areaName === 'local' && changes['incite_pending_scroll']) {
+          const newValue = changes['incite_pending_scroll'].newValue;
           if (newValue) {
             this.checkAndProcessPendingScroll();
           }
         }
       });
     } catch (e) {
-      console.warn('[InsightVault] Failed to setup storage listener:', e);
+      console.warn('[InCite] Failed to setup storage listener:', e);
     }
   }
 
@@ -1955,7 +1955,7 @@ class SelectionMenu {
         this.checkAndProcessPendingScroll();
       });
     } catch (e) {
-      console.warn('[InsightVault] Failed to setup visibility listener:', e);
+      console.warn('[InCite] Failed to setup visibility listener:', e);
     }
   }
 
@@ -1967,13 +1967,13 @@ class SelectionMenu {
 
     // Clear pending scroll static key
     if (isContextValid()) {
-      chrome.storage.local.remove(['insightvault_pending_scroll']).catch(() => { });
+      chrome.storage.local.remove(['incite_pending_scroll']).catch(() => { });
     }
 
     // Safety net: always reset isGlowing after 12 seconds regardless of what happens
     const glowSafetyTimeout = setTimeout(() => {
       if (this.isGlowing) {
-        console.warn('[InsightVault] isGlowing safety timeout triggered — resetting stuck glow state');
+        console.warn('[InCite] isGlowing safety timeout triggered — resetting stuck glow state');
         this.isGlowing = false;
       }
     }, 12000);
@@ -1981,7 +1981,7 @@ class SelectionMenu {
     try {
 
     if (this.lastGlowedSpans.length > 0) {
-      this.lastGlowedSpans.forEach(span => span.classList.remove('insightvault-glow-active'));
+      this.lastGlowedSpans.forEach(span => span.classList.remove('incite-glow-active'));
     }
 
     let messageEl: HTMLElement | null = null;
@@ -2030,7 +2030,7 @@ class SelectionMenu {
 
     // 3. Only if it is NOT found in the current DOM, scroll up to load older history
     if (!resolvedRange) {
-      console.log('[InsightVault] Highlight not found in current DOM. Scrolling up to load older messages...');
+      console.log('[InCite] Highlight not found in current DOM. Scrolling up to load older messages...');
       let retries = 25; // 7.5 seconds budget max
       while (retries > 0 && !resolvedRange) {
         scrollContainersToTop();
@@ -2077,7 +2077,7 @@ class SelectionMenu {
         }
 
         retries--;
-        console.log(`[InsightVault] Scrolling/searching older history. Retries remaining: ${retries}`);
+        console.log(`[InCite] Scrolling/searching older history. Retries remaining: ${retries}`);
       }
     }
 
@@ -2086,7 +2086,7 @@ class SelectionMenu {
       try {
         const { domPath: healedPath, startOffset: healedStart, endOffset: healedEnd } = serializeRange(resolvedRange, messageEl);
         chrome.runtime.sendMessage({
-          type: 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES',
+          type: 'INCITE_HEAL_INSIGHT_DOM_PROPERTIES',
           insightId,
           messageId: finalMessageId,
           domPath: healedPath,
@@ -2096,7 +2096,7 @@ class SelectionMenu {
           if (chrome.runtime.lastError) { /* ignore */ }
         });
       } catch (err) {
-        console.error('[InsightVault] Failed to serialize range for healing:', err);
+        console.error('[InCite] Failed to serialize range for healing:', err);
       }
     }
 
@@ -2108,11 +2108,11 @@ class SelectionMenu {
           parentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           if (isInsideEditable(parentEl)) {
             // Safe glow for editable areas
-            parentEl.classList.remove('insightvault-glow-active');
+            parentEl.classList.remove('incite-glow-active');
             void parentEl.offsetWidth; // force reflow
-            parentEl.classList.add('insightvault-glow-active');
+            parentEl.classList.add('incite-glow-active');
             setTimeout(() => {
-              parentEl.classList.remove('insightvault-glow-active');
+              parentEl.classList.remove('incite-glow-active');
               this.isGlowing = false;
             }, 2400);
             return;
@@ -2124,15 +2124,15 @@ class SelectionMenu {
 
             // Trigger active glow (restart animation using reflow)
             spans.forEach(span => {
-              span.classList.remove('insightvault-glow-active');
+              span.classList.remove('incite-glow-active');
               void span.offsetWidth; // Force reflow to restart CSS animation
-              span.classList.add('insightvault-glow-active');
+              span.classList.add('incite-glow-active');
             });
             this.lastGlowedSpans = spans;
 
             setTimeout(() => {
-              spans.forEach(span => span.classList.remove('insightvault-glow-active'));
-              if (spans.some(span => span.classList.contains('insightvault-temp-glow'))) {
+              spans.forEach(span => span.classList.remove('incite-glow-active'));
+              if (spans.some(span => span.classList.contains('incite-temp-glow'))) {
                 removeTemporaryGlows(selectionId || 'temp_glow');
               }
               this.isGlowing = false;
@@ -2142,7 +2142,7 @@ class SelectionMenu {
         }
       }
 
-      console.warn('[InsightVault] Could not find message element for text context:', finalMessageId);
+      console.warn('[InCite] Could not find message element for text context:', finalMessageId);
       showToast('Highlight not found. Try scrolling up manually to load older messages.');
       this.isGlowing = false;
       return;
@@ -2183,11 +2183,11 @@ class SelectionMenu {
           const parentEl = range.startContainer.parentElement;
           if (parentEl) {
             parentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            parentEl.classList.remove('insightvault-glow-active');
+            parentEl.classList.remove('incite-glow-active');
             void parentEl.offsetWidth; // force reflow
-            parentEl.classList.add('insightvault-glow-active');
+            parentEl.classList.add('incite-glow-active');
             setTimeout(() => {
-              parentEl.classList.remove('insightvault-glow-active');
+              parentEl.classList.remove('incite-glow-active');
               this.isGlowing = false;
             }, 2400);
             return;
@@ -2219,7 +2219,7 @@ class SelectionMenu {
                 saveLocalHighlight(this.conversationId, selectionObj).catch(() => { });
               }
             } catch (e) {
-              console.error('[InsightVault] Failed to register local highlight from scroll:', e);
+              console.error('[InCite] Failed to register local highlight from scroll:', e);
             }
           }
         }
@@ -2231,31 +2231,31 @@ class SelectionMenu {
 
       // Trigger active glow (restart animation using reflow)
       spansToGlow.forEach(span => {
-        span.classList.remove('insightvault-glow-active');
+        span.classList.remove('incite-glow-active');
         void span.offsetWidth; // Force reflow to restart CSS animation
-        span.classList.add('insightvault-glow-active');
+        span.classList.add('incite-glow-active');
       });
       this.lastGlowedSpans = spansToGlow;
 
       setTimeout(() => {
-        spansToGlow.forEach(span => span.classList.remove('insightvault-glow-active'));
-        if (spansToGlow.some(span => span.classList.contains('insightvault-temp-glow'))) {
+        spansToGlow.forEach(span => span.classList.remove('incite-glow-active'));
+        if (spansToGlow.some(span => span.classList.contains('incite-temp-glow'))) {
           removeTemporaryGlows(selectionId || 'temp_glow');
         }
         this.isGlowing = false;
       }, 2400);
     } else {
       // Glow the whole message block
-      messageEl.classList.remove('insightvault-glow-active');
+      messageEl.classList.remove('incite-glow-active');
       void messageEl.offsetWidth; // Force reflow to restart CSS animation
-      messageEl.classList.add('insightvault-glow-active');
+      messageEl.classList.add('incite-glow-active');
       setTimeout(() => {
-        messageEl.classList.remove('insightvault-glow-active');
+        messageEl.classList.remove('incite-glow-active');
         this.isGlowing = false;
       }, 2400);
     }
     } catch (err) {
-      console.error('[InsightVault] Error in scrollToAndGlowSelection:', err);
+      console.error('[InCite] Error in scrollToAndGlowSelection:', err);
       this.isGlowing = false;
     } finally {
       clearTimeout(glowSafetyTimeout);
@@ -2267,41 +2267,41 @@ let isLocalMounted = false;
 
 function mount() {
   if (isLocalMounted) return;
-  console.log('[InsightVault] Attempting to mount');
+  console.log('[InCite] Attempting to mount');
 
   // Clean up any existing elements from previous/orphaned installations
-  const existingRoot = document.getElementById('insightvault-root');
+  const existingRoot = document.getElementById('incite-root');
   if (existingRoot) {
     existingRoot.remove();
   }
-  const existingMenu = document.getElementById('insightvault-menu');
+  const existingMenu = document.getElementById('incite-menu');
   if (existingMenu) {
     existingMenu.remove();
   }
-  const existingModal = document.getElementById('insightvault-modal-overlay');
+  const existingModal = document.getElementById('incite-modal-overlay');
   if (existingModal) {
     existingModal.remove();
   }
 
-  if ((window as any).__insightvault_instance__) {
+  if ((window as any).__incite_instance__) {
     try {
-      (window as any).__insightvault_instance__.destroy();
+      (window as any).__incite_instance__.destroy();
     } catch (e) {
-      console.warn('[InsightVault] Error destroying previous instance:', e);
+      console.warn('[InCite] Error destroying previous instance:', e);
     }
   }
 
   try {
     const root = document.createElement('div');
-    root.id = 'insightvault-root';
+    root.id = 'incite-root';
     root.style.display = 'none';
     document.body.appendChild(root);
 
-    (window as any).__insightvault_instance__ = new SelectionMenu();
+    (window as any).__incite_instance__ = new SelectionMenu();
     isLocalMounted = true;
-    console.log('[InsightVault] SelectionMenu initialized successfully');
+    console.log('[InCite] SelectionMenu initialized successfully');
   } catch (error) {
-    console.error('[InsightVault] Failed to mount:', error);
+    console.error('[InCite] Failed to mount:', error);
   }
 }
 

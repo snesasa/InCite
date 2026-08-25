@@ -20,23 +20,23 @@ chrome.action.onClicked.addListener((tab) => {
 // Handle messages from content script and side panel
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   // Save insight from content script
-  if (message?.type === 'INSIGHTVAULT_SAVE_INSIGHT') {
+  if (message?.type === 'INCITE_SAVE_INSIGHT') {
     (async () => {
       try {
         const insight: Insight = message.insight;
         const id = await addInsight(insight);
-        console.log('[InsightVault] Insight saved with id:', id);
+        console.log('[InCite] Insight saved with id:', id);
         sendResponse({ ok: true, id });
 
         // Notify sidepanel to refresh
         chrome.runtime.sendMessage({
-          type: 'INSIGHTVAULT_INSIGHT_SAVED',
+          type: 'INCITE_INSIGHT_SAVED',
           insightId: id,
         }).catch(() => {
           // Sidepanel might not be open, that's OK
         });
       } catch (error) {
-        console.error('[InsightVault] Failed to save insight:', error);
+        console.error('[InCite] Failed to save insight:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -46,7 +46,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Open original context from side panel
-  if (message?.type === 'INSIGHTVAULT_OPEN_CONTEXT') {
+  if (message?.type === 'INCITE_OPEN_CONTEXT') {
     (async () => {
       if (!message.conversationId || message.conversationId === 'unsaved' || message.conversationId === 'init') {
         sendResponse({ error: 'Cannot navigate to an unsaved conversation' });
@@ -82,7 +82,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       });
 
       // Always set the pending scroll key so content scripts can pick it up on load or tab change
-      const pendingKey = 'insightvault_pending_scroll';
+      const pendingKey = 'incite_pending_scroll';
       await chrome.storage.local.set({
         [pendingKey]: {
           insightId: message.insightId,
@@ -108,7 +108,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           await chrome.windows.update(target.windowId, { focused: true });
         }
         chrome.tabs.sendMessage(target.id, {
-          type: 'INSIGHTVAULT_SCROLL_TO_MESSAGE',
+          type: 'INCITE_SCROLL_TO_MESSAGE',
           insightId: message.insightId,
           messageId: message.messageId,
           highlightText: message.highlightText,
@@ -135,7 +135,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Heal an old insight's DOM path and message ID properties
-  if (message?.type === 'INSIGHTVAULT_HEAL_INSIGHT_DOM_PROPERTIES') {
+  if (message?.type === 'INCITE_HEAL_INSIGHT_DOM_PROPERTIES') {
     (async () => {
       try {
         const { insightId, messageId, domPath, startOffset, endOffset } = message;
@@ -145,10 +145,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           startOffset,
           endOffset
         });
-        console.log(`[InsightVault] Healed DOM properties for old insight: ${insightId}`);
+        console.log(`[InCite] Healed DOM properties for old insight: ${insightId}`);
         sendResponse({ ok: true });
       } catch (error) {
-        console.error('[InsightVault] Failed to heal old insight properties:', error);
+        console.error('[InCite] Failed to heal old insight properties:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -158,7 +158,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Update unsaved insights with the new conversation ID and title
-  if (message?.type === 'INSIGHTVAULT_UPDATE_UNSAVED_CONVERSATION_ID') {
+  if (message?.type === 'INCITE_UPDATE_UNSAVED_CONVERSATION_ID') {
     (async () => {
       try {
         const { insightIds, newConversationId, newConversationTitle } = message;
@@ -167,10 +167,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         
         // Notify sidepanel to refresh
         chrome.runtime.sendMessage({
-          type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD'
+          type: 'INCITE_HIGHLIGHTS_RELOAD'
         }).catch(() => {});
       } catch (error) {
-        console.error('[InsightVault] Failed to update unsaved insights:', error);
+        console.error('[InCite] Failed to update unsaved insights:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -180,7 +180,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Self-heal unsaved insights by title
-  if (message?.type === 'INSIGHTVAULT_HEAL_UNSAVED_INSIGHTS') {
+  if (message?.type === 'INCITE_HEAL_UNSAVED_INSIGHTS') {
     (async () => {
       try {
         const { conversationId, conversationTitle } = message;
@@ -188,13 +188,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, healedCount });
         
         if (healedCount > 0) {
-          console.log(`[InsightVault] Self-healed ${healedCount} unsaved insights for conversation: ${conversationTitle}`);
+          console.log(`[InCite] Self-healed ${healedCount} unsaved insights for conversation: ${conversationTitle}`);
           chrome.runtime.sendMessage({
-            type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD'
+            type: 'INCITE_HIGHLIGHTS_RELOAD'
           }).catch(() => {});
         }
       } catch (error) {
-        console.error('[InsightVault] Failed to self-heal insights:', error);
+        console.error('[InCite] Failed to self-heal insights:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -204,13 +204,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Get all unsaved insights
-  if (message?.type === 'INSIGHTVAULT_GET_UNSAVED_INSIGHTS') {
+  if (message?.type === 'INCITE_GET_UNSAVED_INSIGHTS') {
     (async () => {
       try {
         const insights = await db.insights.where('conversationId').equals('unsaved').toArray();
         sendResponse({ ok: true, insights });
       } catch (error) {
-        console.error('[InsightVault] Failed to fetch unsaved insights:', error);
+        console.error('[InCite] Failed to fetch unsaved insights:', error);
         sendResponse({ error: error instanceof Error ? error.message : 'Unknown error' });
       }
     })();
@@ -218,7 +218,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Heal single insight
-  if (message?.type === 'INSIGHTVAULT_HEAL_SINGLE_INSIGHT') {
+  if (message?.type === 'INCITE_HEAL_SINGLE_INSIGHT') {
     (async () => {
       try {
         const { insightId, newConversationId, conversationTitle } = message;
@@ -232,12 +232,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         chrome.tabs.query({ url: ['https://chatgpt.com/*', 'https://chat.openai.com/*'] }, (tabs) => {
           tabs.forEach((tab) => {
             if (tab.id) {
-              chrome.tabs.sendMessage(tab.id, { type: 'INSIGHTVAULT_HIGHLIGHTS_RELOAD' }).catch(() => {});
+              chrome.tabs.sendMessage(tab.id, { type: 'INCITE_HIGHLIGHTS_RELOAD' }).catch(() => {});
             }
           });
         });
       } catch (error) {
-        console.error('[InsightVault] Failed to heal single insight:', error);
+        console.error('[InCite] Failed to heal single insight:', error);
         sendResponse({ error: error instanceof Error ? error.message : 'Unknown error' });
       }
     })();
@@ -245,13 +245,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Fetch insights for a conversation
-  if (message?.type === 'INSIGHTVAULT_GET_CONVERSATION_INSIGHTS') {
+  if (message?.type === 'INCITE_GET_CONVERSATION_INSIGHTS') {
     (async () => {
       try {
         const insights = await getInsightsByConversation(message.conversationId);
         sendResponse({ ok: true, insights });
       } catch (error) {
-        console.error('[InsightVault] Failed to fetch conversation insights:', error);
+        console.error('[InCite] Failed to fetch conversation insights:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -261,13 +261,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Fetch collections
-  if (message?.type === 'INSIGHTVAULT_GET_COLLECTIONS') {
+  if (message?.type === 'INCITE_GET_COLLECTIONS') {
     (async () => {
       try {
         const collections = await getCollections();
         sendResponse({ ok: true, collections });
       } catch (error) {
-        console.error('[InsightVault] Failed to fetch collections:', error);
+        console.error('[InCite] Failed to fetch collections:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
@@ -277,13 +277,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // Create collection
-  if (message?.type === 'INSIGHTVAULT_CREATE_COLLECTION') {
+  if (message?.type === 'INCITE_CREATE_COLLECTION') {
     (async () => {
       try {
         const collection = await createCollection(message.name);
         sendResponse({ ok: true, collection });
       } catch (error) {
-        console.error('[InsightVault] Failed to create collection:', error);
+        console.error('[InCite] Failed to create collection:', error);
         sendResponse({
           error: error instanceof Error ? error.message : 'Unknown error',
         });
