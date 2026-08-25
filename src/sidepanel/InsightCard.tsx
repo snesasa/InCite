@@ -159,7 +159,6 @@ export default function InsightCard({
       {insight.isCode ? (
         <CodeBlock
           highlightText={insight.highlightText}
-          highlightHtml={insight.highlightHtml}
           language={insight.codeLanguage}
           compact={true}
         />

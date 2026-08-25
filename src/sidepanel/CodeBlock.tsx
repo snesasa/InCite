@@ -1,19 +1,31 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { getLanguageLabel } from '../lib/codeDetection';
+import hljs from 'highlight.js';
+import 'highlight.js/styles/atom-one-dark.css';
 
 interface CodeBlockProps {
   highlightText: string;
-  highlightHtml?: string;
   language?: string;
   /** Render in a slightly smaller size inside InsightCards */
   compact?: boolean;
 }
 
-export default function CodeBlock({ highlightText, highlightHtml, language = '', compact = false }: CodeBlockProps) {
+export default function CodeBlock({ highlightText, language = '', compact = false }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
-  console.log('[InCite Debug] CodeBlock highlightHtml:', highlightHtml);
 
-  const cleanHtml = highlightHtml;
+  // Compute highlighted HTML securely
+  const highlightedHtml = useMemo(() => {
+    if (!highlightText) return '';
+    try {
+      if (language && hljs.getLanguage(language)) {
+        return hljs.highlight(highlightText, { language }).value;
+      }
+      return hljs.highlightAuto(highlightText).value;
+    } catch (e) {
+      console.warn('highlight.js error:', e);
+      return '';
+    }
+  }, [highlightText, language]);
 
   const handleCopy = useCallback(async () => {
     try {
@@ -73,19 +85,18 @@ export default function CodeBlock({ highlightText, highlightHtml, language = '',
 
       {/* Code content */}
       <div className="iv-code-body" style={{ fontSize }}>
-        {cleanHtml ? (
-          // Render with hljs syntax colours already embedded by ChatGPT
-          // Use a div wrapper to avoid browser HTML parser ejecting block-level tags like pre/div
-          <div
-            className="iv-code-pre incite-rich-content"
-            dangerouslySetInnerHTML={{ __html: cleanHtml }}
-          />
-        ) : (
-          // Plain-text fallback — still monospace, just no colours
-          <pre className="iv-code-pre">
-            <code>{highlightText}</code>
-          </pre>
-        )}
+        <pre className="iv-code-pre">
+          {highlightedHtml ? (
+            <code
+              className={`hljs ${language ? `language-${language}` : ''}`}
+              dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+            />
+          ) : (
+            <code className={`hljs ${language ? `language-${language}` : ''}`}>
+              {highlightText}
+            </code>
+          )}
+        </pre>
       </div>
     </div>
   );

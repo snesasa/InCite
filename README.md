@@ -12,11 +12,11 @@ InCite is a Chrome and Edge browser extension designed for students, researchers
 
 | 1. Highlighting & Saving | 2. Organizing in Sidebar |
 | :---: | :---: |
-| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of side panel vault* |
+| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of side panel vault* |
 
 | 3. Jump to Context (Teal Glow) | 4. Study Guide PDF Export |
 | :---: | :---: |
-| ![Take Me There](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/Insightvault/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of generated study notes* |
+| ![Take Me There](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of generated study notes* |
 
 ---
 
@@ -74,8 +74,8 @@ If you want to run the project locally or make modifications, follow these steps
 
 ### 1. Clone & Install Dependencies
 ```bash
-git clone https://github.com/snesasa/Insightvault.git
-cd Insightvault
+git clone https://github.com/snesasa/InCite.git
+cd InCite
 npm install
 ```
 

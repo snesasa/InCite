@@ -1403,7 +1403,6 @@ export default function App() {
                 {viewingContextInsight.isCode ? (
                   <CodeBlock
                     highlightText={viewingContextInsight.highlightText}
-                    highlightHtml={viewingContextInsight.highlightHtml}
                     language={viewingContextInsight.codeLanguage}
                   />
                 ) : viewingContextInsight.highlightHtml ? (
@@ -1534,7 +1533,6 @@ export default function App() {
                           {insight.isCode ? (
                             <CodeBlock
                               highlightText={insight.highlightText}
-                              highlightHtml={insight.highlightHtml}
                               language={insight.codeLanguage}
                             />
                           ) : insight.highlightHtml ? (

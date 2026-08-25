@@ -403,15 +403,15 @@ body,
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   CodeBlock Component — Clean light editor-style code display
+   CodeBlock Component — Modern IDE Dark Theme
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .iv-code-block {
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #d0d7de;
-  background-color: #f6f8fa;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border: 1px solid #1e2227;
+  background-color: #282c34; /* atom-one-dark bg */
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   margin: 6px 0;
   flex-shrink: 0;
 }
@@ -422,8 +422,8 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background-color: #f0f3f6;
-  border-bottom: 1px solid #d0d7de;
+  background-color: #21252b; /* Slightly darker header */
+  border-bottom: 1px solid #181a1f;
   min-height: 34px;
   gap: 8px;
 }
@@ -435,9 +435,9 @@ body,
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #57606a;
-  background-color: rgba(87, 96, 106, 0.08);
-  border: 1px solid rgba(87, 96, 106, 0.15);
+  color: #abb2bf;
+  background-color: rgba(171, 178, 191, 0.1);
+  border: 1px solid rgba(171, 178, 191, 0.2);
   border-radius: 5px;
   padding: 2px 7px;
   white-space: nowrap;
@@ -452,9 +452,9 @@ body,
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   font-size: 10px;
   font-weight: 600;
-  color: #57606a;
+  color: #abb2bf;
   background: transparent;
-  border: 1px solid #d0d7de;
+  border: 1px solid #3e4451;
   border-radius: 5px;
   padding: 3px 8px;
   cursor: pointer;
@@ -465,9 +465,9 @@ body,
 }
 
 .iv-code-copy-btn:hover {
-  color: #24292f;
-  border-color: #8c959f;
-  background-color: #eaeef2;
+  color: #ffffff;
+  border-color: #5c6370;
+  background-color: #3e4451;
 }
 
 .iv-code-copy-btn:active {
@@ -475,19 +475,18 @@ body,
 }
 
 .iv-code-copy-btn--copied {
-  color: #1a7f37 !important;
-  border-color: rgba(26, 127, 55, 0.4) !important;
-  background-color: rgba(26, 127, 55, 0.08) !important;
+  color: #4CAF50 !important;
+  border-color: rgba(76, 175, 80, 0.4) !important;
+  background-color: rgba(76, 175, 80, 0.1) !important;
 }
 
 /* Code body — scrollable container */
 .iv-code-body {
   overflow-x: auto;
   padding: 0;
-  background-color: #f6f8fa;
-  /* Thin scrollbar for a clean look */
+  background-color: #282c34;
   scrollbar-width: thin;
-  scrollbar-color: #d0d7de transparent;
+  scrollbar-color: #4b5363 transparent;
 }
 
 .iv-code-body::-webkit-scrollbar {
@@ -499,7 +498,7 @@ body,
 }
 
 .iv-code-body::-webkit-scrollbar-thumb {
-  background-color: #d0d7de;
+  background-color: #4b5363;
   border-radius: 3px;
 }
 
@@ -515,36 +514,27 @@ body,
   line-height: 1.65 !important;
   white-space: pre !important;
   overflow: visible !important;
-  /* Override any Tailwind resets */
   min-width: 0;
-  color: #24292f !important;
+  color: #abb2bf !important;
 }
 
 .iv-code-pre code {
   font-family: inherit !important;
   font-size: inherit !important;
-  color: #24292f !important;
   background: transparent !important;
   padding: 0 !important;
   border-radius: 0 !important;
   white-space: pre !important;
 }
 
-/* Force EVERYTHING inside the code block to be dark and non-italic by default. */
-.iv-code-pre,
-.iv-code-pre * {
-  color: #24292f !important;
-  font-style: normal !important;
-}
-
-/* Aggressively force any generic <span> or text container inside ChatGPT's code blocks to be dark, 
+/* Aggressively force any generic <span> or text container inside ChatGPT's code blocks to be light, 
    ignoring ChatGPT's Tailwind classes or Monaco editor tokens. 
    We explicitly exclude our own syntax highlighting classes so they still apply! */
 .iv-code-block span:not([class*="hljs"]):not([class*="token"]),
 .iv-code-block div:not([class*="hljs"]):not([class*="token"]),
 .incite-rich-content pre span:not([class*="hljs"]):not([class*="token"]),
 .incite-rich-content pre div:not([class*="hljs"]):not([class*="token"]) {
-  color: #24292f !important;
+  color: #abb2bf !important;
   background-color: transparent !important;
   border-color: transparent !important;
   opacity: 1 !important;
@@ -559,7 +549,7 @@ body,
 /* Hard override for ChatGPT's Monaco editor tokens (mtk1, mtk2, etc) */
 .iv-code-block [class*="mtk"],
 .incite-rich-content pre [class*="mtk"] {
-  color: #24292f !important;
+  color: #abb2bf !important;
 }
 
 /* Override incite-rich-content's pre/code defaults inside CodeBlock
