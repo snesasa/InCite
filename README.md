@@ -6,20 +6,6 @@ InCite is a Chrome and Edge browser extension designed for students, researchers
 
 ---
 
-## 📸 Screenshots
-
-*Tip: To add screenshots to your GitHub page, take screenshots of your app, save them in a folder (e.g., `images/`), upload them to your repo, and update the links below!*
-
-| 1. Highlighting & Saving | 2. Organizing in Sidebar |
-| :---: | :---: |
-| ![Saving Highlights](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of floating save menu* | ![Sidebar Vault](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of side panel vault* |
-
-| 3. Jump to Context (Teal Glow) | 4. Study Guide PDF Export |
-| :---: | :---: |
-| ![Take Me There](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of scrolling context* | ![PDF Export Sheet](https://raw.githubusercontent.com/snesasa/InCite/main/public/icons/icon1024.png) <br> *Placeholder: Add screenshot of generated study notes* |
-
----
-
 ## ✨ Features
 
 * **✎ Selection Menu (Floating Overlay)**: Appears instantly when you select text in ChatGPT. Save as a simple highlight, a context bookmark, or both.
